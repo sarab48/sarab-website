@@ -136,6 +136,16 @@
   .paydel:hover{filter:brightness(1.2)}
   .payform{display:grid; grid-template-columns:1fr 1fr; gap:.45rem}
   .payform #p_note, .payform .btn{grid-column:1 / -1}
+  /* 🧾 الإيصالات الرسمية — Invoice4U invoice-receipts */
+  .rcptbox{background:rgba(201,162,78,.05); border:1px solid var(--line); border-radius:10px; padding:.7rem .8rem; display:grid; gap:.5rem}
+  .rcptrow{display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; font-size:.84rem; border-bottom:1px dashed rgba(201,162,78,.16); padding-bottom:.3rem}
+  .rcptrow>.amt{margin-inline-start:auto; font-variant-numeric:tabular-nums}
+  .rchip{font-size:.72rem; border-radius:999px; padding:.05rem .5rem; border:1px solid var(--line); text-decoration:none}
+  .rchip.ok{color:var(--good,#86b98a); border-color:currentColor}
+  .rchip.bad{color:var(--warn); border-color:currentColor}
+  .rcptform{display:grid; grid-template-columns:1fr 1fr; gap:.45rem}
+  .rcptform .full{grid-column:1 / -1}
+  .rcptprev{font-size:.78rem; white-space:pre-wrap; background:rgba(0,0,0,.2); border-radius:8px; padding:.5rem .6rem; max-height:16rem; overflow:auto}
 
   /* pricing manager + drawer intel */
   .pricing{display:grid; gap:1rem}
@@ -916,6 +926,7 @@ function wireEditors(tablebox, def, send, extra) {
 let FIN = null;
 let PAY = null;   // /office/api/payments global view — ledger, Σ by month/method, متأخرات
 let PAYL = null;  // the ledger list under the current filters (rows + matched count/Σ)
+let RCPT = null;  // /office/api/receipts — payments still waiting for an official receipt
 const payF = { q: '', kind: '', method: '', month: '' };
 let finMonthYear = null;  // الأشهر table scope; null = first visit → the current year
 const sumCol = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
@@ -929,7 +940,8 @@ function fetchPayLedger() {
 }
 
 async function loadFinance() {
-  [FIN, PAY] = await Promise.all([api('/office/api/finance'), api('/office/api/payments')]);
+  [FIN, PAY, RCPT] = await Promise.all([api('/office/api/finance'), api('/office/api/payments'),
+    api('/office/api/receipts').catch(() => null)]);
   PAYL = hasPayFilters() ? await fetchPayLedger() : PAY;
   renderFinance();
 }
@@ -1159,6 +1171,21 @@ function renderFinance() {
 
     ${sec('fin_years', '📊 السنوات — مالياً', yHead, yearsBody, true)}
     ${sec('fin_months', '🗓 الأشهر — المقبوضات وصافي الدخل', mHead, monthsBody, true)}
+    ${RCPT && RCPT.awaiting.length ? sec('fin_rcpt', '🧾 بانتظار إيصال رسمي',
+      `${RCPT.awaiting.length} دفعة · <b>${money(RCPT.total)}</b>`,
+      `<div class="tablebox" id="finrcpt"><table>
+      <thead><tr><th>تاريخ الدفع</th><th>الرقم</th><th>العميل</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th></th></tr></thead>
+      <tbody>${RCPT.awaiting.map((p) => `<tr data-open="${p.booking_id}" style="cursor:pointer">
+        <td class="num">${dmy(p.paid_on)}</td>
+        <td class="num muted">${esc(p.booking_no || '#' + p.booking_id)}</td>
+        <td><b>${esc(fullName(p))}</b></td>
+        <td>${esc(p.kind || 'دفعة')}</td>
+        <td>${esc(p.method || '—')}</td>
+        <td class="num pos">${money(p.amount)}</td>
+        <td>${p.doc_status === 'failed' ? '<span class="rchip bad">⚠ فشل</span>' : p.doc_status === 'pending' ? '<span class="rchip bad">⏳</span>' : ''}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <div class="secnote">افتح الحجز ← «الإيصالات الرسمية»: أصدر إيصالاً أو علّمها «بلا إيصال» فتختفي من هنا</div></div>`) : ''}
     ${PAY ? sec('fin_pay', '💳 سجل المدفوعات',
       `${PAY.kpi.n} دفعة · إجمالي مسجّل <b class="pos">${money(PAY.kpi.total)}</b> · هذا الشهر <b>${money(PAY.kpi.month_now)}</b>${
         PAY.kpi.tips ? ` · 🎁 إكرامية <b>${money(PAY.kpi.tips)}</b>` : ''}${
@@ -1259,6 +1286,7 @@ function renderFinance() {
   });
   // متأخرات rows open the booking's drawer — the دفعة is recorded there.
   $$('#finod tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
+  $$('#finrcpt tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
   // الأشهر year chips scope the monthly table.
   $$('.chip[data-fmy]', box).forEach((c) => c.onclick = () => { finMonthYear = c.dataset.fmy; renderFinance(); });
   // Ledger filters: search debounced, the selects immediate — only the rows re-render.
@@ -2342,7 +2370,119 @@ function afterPayMutation(bookingId, r) {
     if (state.tab === 'cancellations') loadCancellations().catch(() => {});
   }
   renderPayments(bookingId, r.payments);
+  loadReceipts(bookingId);
   loadMeta().catch(() => {});
+}
+
+// ---------- 🧾 الإيصالات الرسمية (Invoice4U invoice-receipts, receipts.js) ----------
+// The owner decides per payment: tick → أصدر (one document may cover several payments
+// of this booking), or بلا إيصال. معاينة shows exactly what would be sent, sends nothing.
+const RCPT_WHY = {
+  'tip': 'إكرامية — لا إيصال', 'refund': 'استرداد — لا إيصال',
+  'missing-method': 'حدّد طريقة الدفع أولاً', 'cheque-manual': 'شيك — يُصدر يدوياً في Invoice4U',
+  'method-unsupported': 'طريقة دفع غير مدعومة — يدوياً', 'missing-date': 'بلا تاريخ دفع',
+};
+const rcptMsg = (e) => ({
+  'not-configured': 'مفتاح Invoice4U غير مُعدّ على الخادم',
+  'missing-name': 'اكتب الاسم الذي سيظهر على الإيصال',
+  'bad-identifier': 'رقم الهوية: حتى 9 أرقام',
+  'no-client-email': 'لا بريد إلكتروني صالح في الحجز',
+  'not-receiptable': 'إحدى الدفعات المختارة لا تصلح للإيصال',
+  'has-document': 'عليها إيصال صادر أو قيد الإصدار',
+  'issue-failed': 'لم يصدر الإيصال — التفاصيل بجانب الدفعة',
+}[e] || e);
+const waText = (phone, text) => (phone ? waLink(phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+
+async function loadReceipts(bookingId) {
+  try {
+    renderReceipts(bookingId, await api('/office/api/receipts?booking=' + bookingId));
+  } catch (e) {
+    const box = $('#rcptbox');
+    if (box && e.message !== 'unauthorized') box.innerHTML = '<span class="muted">تعذّر تحميل الإيصالات</span>';
+  }
+}
+
+function renderReceipts(bookingId, r) {
+  const box = $('#rcptbox');
+  if (!box || state.editing !== bookingId) return;
+  const row = state.rows.find((x) => x.id === bookingId) || {};
+  const list = r.payments || [];
+  const open = list.filter((p) => !p.blocker);
+  const chip = (p) => {
+    if (p.doc_number) return `<a class="rchip ok" href="${esc(p.doc_url || '#')}" target="_blank" rel="noopener" title="فتح الإيصال PDF">🧾 ${esc(p.doc_number)}</a>`
+      + (p.doc_url ? ` <a class="rchip" href="${esc(waText(row.phone, 'الإيصال الرسمي من SARAB: ' + p.doc_url))}" target="_blank" rel="noopener" title="إرسال الرابط عبر واتساب">واتساب ↗</a>` : '');
+    if (p.doc_status === 'skipped') return `<span class="rchip">بلا إيصال</span> <button type="button" class="paydel rcunskip" data-id="${p.id}" title="إلغاء «بلا إيصال»">↺</button>`;
+    if (p.blocker) return `<span class="muted" style="font-size:.74rem">${esc(RCPT_WHY[p.blocker] || p.blocker)}</span>`;
+    const st = p.doc_status === 'failed' ? `<span class="rchip bad" title="${esc(p.doc_error || '')}">⚠ فشل: ${esc((p.doc_error || '').slice(0, 60))}</span>`
+      : p.doc_status === 'pending' ? '<span class="rchip bad">⏳ لم يُحسم — أعد المحاولة</span>' : '';
+    return `<label style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" class="rcsel" data-id="${p.id}" checked> بانتظار إيصال</label>${st}`;
+  };
+  box.innerHTML = `
+    <div class="payhead"><b>🧾 الإيصالات الرسمية</b><span class="muted">${r.configured ? 'Invoice4U · חשבונית מס קבלה' : '⚠ Invoice4U غير مُعدّ'}</span></div>
+    ${list.length ? list.map((p) => `<div class="rcptrow">
+      <span class="num muted">${dmy(p.paid_on)}</span>
+      <span>${payIcon(p)}${esc(p.kind || 'دفعة')}${p.method ? ' · ' + esc(p.method) : ''}</span>
+      ${chip(p)}
+      <b class="amt ${p.amount < 0 ? 'neg' : 'pos'}">${money(p.amount)}</b>
+    </div>`).join('') : '<span class="muted">لا دفعات بعد — الإيصال يُصدر على دفعة مسجّلة</span>'}
+    ${open.length ? `<div class="rcptform">
+      <input id="rc_name" class="full" value="${esc(r.defaults.name)}" placeholder="الاسم على الإيصال" title="يُطبع كما تكتبه — بالعبرية إن أردت">
+      <input id="rc_id" inputmode="numeric" placeholder="رقم هوية (اختياري)">
+      <input id="rc_item" value="${esc(r.defaults.item)}" title="وصف البند على الإيصال">
+      ${r.defaults.email ? `<label class="full muted" style="font-size:.8rem"><input type="checkbox" id="rc_mail"> إرسال الإيصال بالبريد إلى ${esc(r.defaults.email)}</label>` : ''}
+      <button type="button" class="btn btn--sm" id="rcPrev">👁 معاينة</button>
+      <button type="button" class="btn btn--sm" id="rcSkip" title="هذه الدفعات لا تحتاج إيصالاً">بلا إيصال</button>
+      <button type="button" class="btn btn--sm full" id="rcIssue">🧾 أصدر الإيصال للدفعات المحددة</button>
+      <div id="rcPreview" class="full"></div>
+    </div>` : ''}`;
+
+  const selected = () => $$('.rcsel', box).filter((el) => el.checked).map((el) => Number(el.dataset.id));
+  const form = () => ({
+    payment_ids: selected(), name: $('#rc_name').value, identifier: $('#rc_id').value,
+    item: $('#rc_item').value, email_client: !!($('#rc_mail') && $('#rc_mail').checked),
+  });
+  const post = (body) => api('/office/api/receipts', { method: 'POST', body: JSON.stringify(body) });
+  const fail = (e) => { if (e.message !== 'unauthorized') toast(rcptMsg(e.message), true); };
+
+  $$('.rcunskip', box).forEach((el) => el.onclick = async () => {
+    try { renderReceipts(bookingId, await post({ action: 'unskip', payment_ids: [Number(el.dataset.id)] })); } catch (e) { fail(e); }
+  });
+  if (!open.length) return;
+  $('#rcPrev').onclick = async () => {
+    const f = form();
+    if (!f.payment_ids.length) { toast('اختر دفعة واحدة على الأقل', true); return; }
+    try {
+      const p = await post({ action: 'preview', ...f });
+      const d = p.doc;
+      $('#rcPreview').innerHTML = `<div class="rcptprev" dir="rtl">مستند: חשבונית מס קבלה (نوع 3) — <b>${money(p.total)}</b>
+الاسم: ${esc(d.GeneralCustomer.Name)}${d.GeneralCustomer.Identifier ? ' · هوية ' + esc(d.GeneralCustomer.Identifier) : ''}
+البند: ${esc(d.Items[0].Name)} × 1 — ${money(d.Items[0].Price)}
+الدفعات: ${d.Payments.map((x) => money(x.Amount) + ' (رمز ' + x.PaymentType + ')').join(' + ')}
+البريد: ${d.AssociatedEmails ? esc(d.AssociatedEmails.map((m) => m.Mail).join(', ')) : 'لا يُرسل لأحد'}
+المفتاح: ${esc(d.ApiIdentifier)}</div>`;
+    } catch (e) { fail(e); }
+  };
+  $('#rcSkip').onclick = async () => {
+    const ids = selected();
+    if (!ids.length) { toast('اختر دفعة واحدة على الأقل', true); return; }
+    try { renderReceipts(bookingId, await post({ action: 'skip', payment_ids: ids })); toast('عُلّمت «بلا إيصال» ✓'); } catch (e) { fail(e); }
+  };
+  $('#rcIssue').onclick = async () => {
+    const f = form();
+    if (!f.payment_ids.length) { toast('اختر دفعة واحدة على الأقل', true); return; }
+    const sum = list.filter((p) => f.payment_ids.includes(p.id)).reduce((s, p) => s + Number(p.amount), 0);
+    if (!confirm(`إصدار إيصال رسمي بمبلغ ${money(sum)} باسم «${f.name}»؟\nمستند رسمي برقم متسلسل — لا يُحذف، يُلغى فقط بمستند إلغاء.`)) return;
+    const btn = $('#rcIssue'); btn.disabled = true;
+    try {
+      const res = await post({ action: 'issue', ...f });
+      renderReceipts(bookingId, res);
+      toast(res.recovered ? `🧾 الإيصال ${res.issued.number} كان قد صدر — رُبط بالدفعة` : `🧾 صدر الإيصال ${res.issued.number} ✓`);
+      if (res.issued && res.issued.tax > 0) toast('⚠ الإيصال احتسب ضريبة — راجع إعدادات Invoice4U', true);
+    } catch (e) {
+      fail(e);
+      loadReceipts(bookingId);
+    }
+  };
 }
 
 // Open the editor for any booking id, even one not in the loaded grid rows (the
@@ -2376,9 +2516,10 @@ function openDrawer(id, presetDate, preset) {
   $('#dBody').innerHTML = '<div class="field full intel" id="intel" style="display:none"></div>'
     + '<div class="field full groupbox" id="groupbox" style="display:none"></div>'
     + F.slice(0, PAY_AT).map(fieldHtml).join('')
-    + (row ? '<div class="field full paybox" id="paybox"><span class="muted">💳 جارٍ تحميل المدفوعات…</span></div>' : '')
+    + (row ? '<div class="field full paybox" id="paybox"><span class="muted">💳 جارٍ تحميل المدفوعات…</span></div>'
+      + '<div class="field full rcptbox" id="rcptbox"><span class="muted">🧾 جارٍ تحميل الإيصالات…</span></div>' : '')
     + F.slice(PAY_AT).map(fieldHtml).join('');
-  if (row) { loadPayments(row.id); loadGroup(row.id); }
+  if (row) { loadPayments(row.id); loadReceipts(row.id); loadGroup(row.id); }
   else if (preset) renderGroupPreset(preset);
   for (const [key,, kind] of F) {
     const el = $('#f_' + key);

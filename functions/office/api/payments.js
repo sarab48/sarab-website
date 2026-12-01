@@ -39,7 +39,8 @@
   totalSql) — the derived-remaining branch below uses it; a payment for the extra hour
   is an ordinary دفعة, the charge itself lives on the booking.
 
-  A payment that carries an issued receipt (doc_number, future Invoice4U automation)
+  A payment that carries an issued receipt (doc_number — receipts.js, Invoice4U), or is
+  mid-issue (doc_status pending),
   can no longer be deleted or change amount/kind — a real tax document has to be
   undone with a credit note, not a row delete. Auth: ../_middleware.js.
 */
@@ -213,7 +214,9 @@ export async function onRequestPatch({ request, env }) {
   if (!id) return bad('missing-id')
   const old = await env.DB.prepare('SELECT * FROM payments WHERE id = ?1').bind(id).first()
   if (!old) return bad('not-found', 404)
-  if (old.doc_number && ('amount' in b || 'kind' in b)) return bad('has-document')
+  // A pending row is mid-issue at Invoice4U — its amounts are frozen like an issued one.
+  const documented = old.doc_number || old.doc_status === 'pending'
+  if (documented && ('amount' in b || 'kind' in b)) return bad('has-document')
 
   const amountIn = 'amount' in b ? Number(b.amount) : old.amount
   if (!Number.isFinite(amountIn) || amountIn === 0) return bad('bad-amount')
@@ -249,7 +252,7 @@ export async function onRequestDelete({ request, env }) {
   if (!id) return bad('missing-id')
   const old = await env.DB.prepare('SELECT * FROM payments WHERE id = ?1').bind(id).first()
   if (!old) return bad('not-found', 404)
-  if (old.doc_number) return bad('has-document')
+  if (old.doc_number || old.doc_status === 'pending') return bad('has-document')
   await env.DB.prepare('DELETE FROM payments WHERE id = ?1').bind(id).run()
   const dAmount = eff(old.kind, old.amount)
   if (dAmount) await applyDelta(env, old.booking_id, -dAmount, -depositPart(old.kind, old.amount))
