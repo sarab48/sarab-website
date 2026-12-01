@@ -1228,3 +1228,19 @@ location").**
   (`EMAIL_API_TOKEN`, `WA_WEBHOOK_TOKEN`). The `ops/` folder (script + backup) is
   git-ignored, as before. Next for the owner: open any client who already has two
   bookings — the drawer suggests the other one under «نفس رقم الهاتف» — and tap «اربط».
+
+### 2026-12-01 — الإيصالات الرسمية: Invoice4U connected (deploy `ba3a5015`, commit `a324b37`)
+
+- Key: Pages secret `INVOICE4U_API_KEY` + local `.env` `INVOICE_API_KEY` (gitignored, 600).
+  Read-only check: key valid, org account expiry shown as 18/12/2026.
+- Existing hand-made docs: invoice-receipts (type 3) 70001–70003, receipt (type 2) 30001,
+  quotes 90001–90002. Owner chose **type 3** for automation; one-off GeneralCustomer,
+  one item line, no VAT, no email unless ticked — mirrors 70001–70003.
+- `functions/office/api/receipts.js` + `shared/invoice4u.js`: drawer panel «الإيصالات
+  الرسمية» (tick payments → معاينة / أصدر / بلا إيصال), finance section «بانتظار إيصال
+  رسمي». Nothing auto-issues. Cheques and «أخرى» stay manual (need structured bank data).
+  Idempotent `ApiIdentifier = sarab-pay-<ids>`; a lost answer is adopted via
+  GetDocumentByApiIdentifier, never re-issued. No schema change (dormant doc_* columns).
+- No QA account: the first real document is issued deliberately on the owner's word.
+  An issued document can't be deleted — only cancelled by a counter-document.
+- Test `_vreceipts.mjs` (stub on 8799, pages dev 8798), 18 checks.
