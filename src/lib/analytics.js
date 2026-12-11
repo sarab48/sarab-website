@@ -1,15 +1,22 @@
 /*
   Anonymous, cookie-less usage beacon + ad attribution capture (POST /api/hit).
+  Same contract, storage keys and event types as the current site, so the office's
+  الزوار tab and the Meta lead attribution keep working with no backend change:
+    types: view · scroll · wa · submit · time · section · form_start · reel
   - Respects Do Not Track (sends nothing).
-  - Session id lives in sessionStorage only — it dies with the tab; no persistent ids.
+  - Session id lives in sessionStorage only — it dies with the tab.
   - Captures utm_* + fbclid once per visit; the booking form attaches attribution()
-    so Meta-ad leads are credited automatically (the owner's key marketing signal).
+    so ad leads are credited automatically.
 */
+
+import { SITE } from '../config.js'
 
 const ATTR_KEY = 'sarab-attr'
 const SID_KEY = 'sarab-sid'
 
-const dnt = () => navigator.doNotTrack === '1' || window.doNotTrack === '1'
+// Nothing is sent for a visitor who set Do Not Track — nor from the private review copy,
+// which has no office behind it (and whose visits are not customers).
+const dnt = () => SITE.preview || navigator.doNotTrack === '1' || window.doNotTrack === '1'
 
 export function attribution() {
   try { return JSON.parse(sessionStorage.getItem(ATTR_KEY) || '{}') } catch { return {} }
@@ -63,8 +70,10 @@ export function hit(t, v, x) {
     d: matchMedia('(pointer:coarse)').matches ? 'mobile' : 'desktop',
     r: a.r || '', us: a.us || '', um: a.um || '', uc: a.uc || '', f: a.f ? 1 : 0,
   })
-  const sent = navigator.sendBeacon?.('/api/hit', new Blob([body], { type: 'application/json' }))
-  if (!sent) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {})
+  try {
+    const sent = navigator.sendBeacon?.('/api/hit', new Blob([body], { type: 'application/json' }))
+    if (!sent) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {})
+  } catch { /* analytics must never break the page */ }
 }
 
 export function initAnalytics() {
@@ -87,8 +96,12 @@ export function initAnalytics() {
   }
   addEventListener('scroll', onScroll, { passive: true })
 
-  // key sections reached (once per visit each) — the story-level funnel
-  const SECTIONS = { proof: '.proof', reels: '#reels', book: '#book' }
+  // Sections reached (once per visit each) — the story-level funnel. `proof`, `reels`
+  // and `book` keep the names the office already labels; the new ones show by their key.
+  const SECTIONS = {
+    how: '#how', proof: '#proof', why: '#why', styles: '#styles',
+    reels: '#reels', words: '#words', package: '#package', faq: '#faq', book: '#book',
+  }
   const seen = new Set()
   const io = new IntersectionObserver((es) => {
     for (const e of es) {
@@ -96,7 +109,7 @@ export function initAnalytics() {
       const name = e.target.dataset.secname
       if (!seen.has(name)) { seen.add(name); hit('section', undefined, name) }
     }
-  }, { threshold: 0.35 })
+  }, { threshold: 0.25 })
   const attach = () => {
     for (const [name, sel] of Object.entries(SECTIONS)) {
       const el = document.querySelector(sel)
@@ -106,9 +119,10 @@ export function initAnalytics() {
   attach()
   setTimeout(attach, 3000) // React sections mount after first paint
 
-  // WhatsApp taps anywhere on the page
+  // WhatsApp taps anywhere on the page; data-wa says which button (hero, sticky, package…).
   addEventListener('click', (e) => {
-    if (e.target.closest?.('a[href*="wa.me"]')) hit('wa')
+    const a = e.target.closest?.('a[href*="wa.me"]')
+    if (a) hit('wa', undefined, a.dataset.wa || undefined)
   }, true)
 
   // visible time, flushed when the page goes away

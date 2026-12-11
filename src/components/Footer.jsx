@@ -1,27 +1,31 @@
 import { useI18n } from '../i18n/I18nProvider.jsx'
-import { SITE } from '../config.js'
-import MirageMark from './MirageMark.jsx'
+import { SITE, phoneDisplay } from '../config.js'
+import { useOccasion } from '../lib/occasion.jsx'
+import { waFor } from '../lib/wa.js'
+import { LogoLockup } from './Logo.jsx'
+import { InstagramIcon, WhatsAppIcon } from './Icons.jsx'
 
 export default function Footer() {
   const { t } = useI18n()
+  const occ = useOccasion()
   return (
-    <footer className="site-footer">
-      <div className="site-footer__brand">
-        <MirageMark className="site-footer__mark" />
-        <span className="site-footer__word">SARAB</span>
-        <span className="site-footer__slogan">{t('footer.slogan')}</span>
-      </div>
-      <div className="site-footer__meta">
-        <a className="site-footer__ig" href={SITE.instagramUrl} target="_blank" rel="noopener noreferrer">
-          <svg className="site-footer__igicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-            <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
-            <circle cx="12" cy="12" r="4.4" />
-            <circle cx="17.6" cy="6.4" r="1.15" fill="currentColor" stroke="none" />
-          </svg>
-          <span>@{SITE.instagram}</span>
-        </a>
-        <a className="site-footer__privacy" href="/privacy.html">{t('footer.privacy')}</a>
-        <span className="site-footer__rights">{t('footer.rights')}</span>
+    <footer className="footer">
+      <div className="footer__inner">
+        <LogoLockup className="footer__logo" />
+        <p className="footer__slogan">{t('meta.slogan')}</p>
+        <div className="footer__links">
+          <a href={waFor(t, 'occasion', occ)} target="_blank" rel="noopener noreferrer" data-wa="footer">
+            <WhatsAppIcon /> <span dir="ltr">{phoneDisplay()}</span>
+          </a>
+          <a href={SITE.instagramUrl} target="_blank" rel="noopener noreferrer">
+            <InstagramIcon /> <span dir="ltr">@{SITE.instagram}</span>
+          </a>
+        </div>
+        <p className="footer__base">{t('footer.base')}</p>
+        <div className="footer__meta">
+          <span>{t('footer.rights')}</span>
+          <a href="/privacy.html">{t('footer.privacy')}</a>
+        </div>
       </div>
     </footer>
   )

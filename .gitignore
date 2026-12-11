@@ -38,3 +38,6 @@ migration/
 ops/
 media-originals/
 ad-reels/
+
+# old redesign-v2 build folder (v2 is the main site since 2026-12-11)
+dist-v2

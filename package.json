@@ -3,25 +3,23 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "SARAB — immersive single-page site for the first AI photobooth in the region.",
+  "description": "SARAB — the public site (one page, AR/HE/EN) + the booking backend and private office.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/aref-ruqaa": "^5.2.8",
+    "@fontsource/amiri": "^5.3.0",
     "@fontsource/assistant": "^5.2.9",
-    "@fontsource/cinzel": "^5.2.8",
     "@fontsource/cormorant-garamond": "^5.2.11",
     "@fontsource/frank-ruhl-libre": "^5.2.8",
     "@fontsource/hanken-grotesk": "^5.2.8",
-    "@fontsource/tajawal": "^5.2.7",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
     "gsap": "^3.12.5",
     "lenis": "^1.1.18",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "three": "^0.169.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -1244,3 +1244,17 @@ location").**
 - No QA account: the first real document is issued deliberately on the owner's word.
   An issued document can't be deleted — only cancelled by a counter-document.
 - Test `_vreceipts.mjs` (stub on 8799, pages dev 8798), 18 checks.
+
+### 2026-12-11 — Redesign v2 go-live (deploy `6c1cf0df`, replaces `ba3a5015`)
+
+- Public page only: the redesign (docs/08) is now `src/` + root `index.html`; `functions/`,
+  `public/office/`, `db/`, `shared/` unchanged since `ba3a5015`. No migration, no DNS change.
+- `dist/office/index.html` byte-identical to `public/office/index.html` before upload.
+  Old `public/assets/` (old faces, reels, brand art) moved out of the served folder to
+  `media-originals/old-site-assets/`.
+- Post-deploy: apex + www 200 on the new bundle, `/office` + `/office/api/bookings` 302 to
+  Access, secrets unchanged (`EMAIL_API_TOKEN`, `INVOICE4U_API_KEY`, `WA_WEBHOOK_TOKEN`),
+  `edit.` answering. Form request shape verified in a browser on the live site with
+  `/api/book` and `/api/hit` answered inside the browser — no office row written.
+  Meta Pixel fired for the first time (PageView, 21:43). Full record: docs/08, end.
+- Rollback: dashboard → Pages → sarab-website → Deployments → `ba3a5015` → Rollback.

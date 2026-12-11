@@ -1,65 +1,107 @@
 /*
-  SARAB design tokens — LOCKED at Phase 2 (Warm Cinematic direction).
-  Source of truth for palette/type/motion. Palette derived from docs/ASSET-ANALYSIS.md.
-  Direction: deep espresso "void" beats alternate with champagne "light" beats; the
-  before/after afters glow warm against the dark. Type swaps per active language.
+  SARAB v2 — design tokens.
+  Direction: "pearl & gold foil" — the brand's own silk stationery (logo card, roll-up,
+  confirmation card) turned into a page. Light, quiet, editorial. Ink for the voice, gold
+  only as foil: hairlines, numerals, the one word that matters. No brown, no dark canvas —
+  the single noir band is neutral black, used once, for the manifesto.
 */
 :root {
-  /* —— Warm "mirage" palette —— */
-  --canvas-deep: #14100b;   /* warm near-black espresso — hero & before/after frame */
-  --canvas-ink:  #1e170f;   /* lifted panel brown */
-  --canvas-2:    #271d12;   /* raised surface / cards on dark */
-  --cream:       #f3e9d8;   /* champagne light-section surface */
-  --ivory:       #fbf6ec;   /* lightest text on dark / paper */
-  --gold:        #c9a24e;   /* primary accent — wordmark gold, glow, CTAs */
-  --gold-bright: #e3c878;   /* highlight gold (shimmer crest) */
-  --bronze:      #a57743;   /* logo-true bronze; borders, secondary accent */
-  --caramel:     #c2a179;   /* mid warm tone, gradients, muted text on dark */
-  --espresso-text: #2a1e12; /* body text on cream */
-  --rose:        #d8b4a6;   /* soft rose accent (from rose-wall afters) */
+  /* paper */
+  --paper: #faf7f2;
+  --paper-2: #f4eee4;
+  --paper-3: #ebe2d3;
+  --white: #ffffff;
 
-  --glow: rgba(201, 162, 78, 0.45);          /* gold bloom */
-  --hairline: color-mix(in srgb, var(--bronze) 38%, transparent);
+  /* ink */
+  --ink: #1b1a18;
+  --ink-2: #4b4740;
+  --ink-3: #7d776b;
 
-  /* —— Type — Latin defaults; overridden per [lang] below —— */
-  --font-display: 'Cinzel', 'Times New Roman', serif;          /* wide roman caps, wordmark spirit */
-  --font-brand: 'Cinzel', 'Times New Roman', serif;             /* SARAB wordmark — fixed Latin, NEVER overridden per-lang */
-  --font-editorial: 'Cormorant Garamond', Georgia, serif;       /* large italic accent lines */
-  --font-body: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --tracking-display: 0.12em;   /* generous tracking suits Cinzel; tightened for ar/he */
+  /* foil */
+  --gold: #b38f4f;
+  --gold-deep: #8c6b2e; /* text-safe on paper (4.6:1) */
+  --gold-soft: #dcc79a;
+  --gold-pale: #f0e6cf;
+  --foil: linear-gradient(100deg, #8c6b2e 0%, #c9a55c 38%, #e8d3a0 52%, #b38f4f 68%, #8c6b2e 100%);
 
-  /* —— Motion primitives —— */
+  /* lines */
+  --line: #e6dccb;
+  --line-2: #d6c8ae;
+
+  /* the one dark band */
+  --noir: #141312;
+  --noir-2: #201e1b;
+  --on-noir: #f6f1e7;
+  --on-noir-2: #b9b2a4;
+
+  --wa: #1fa855;
+  --danger: #a3382a;
+
+  /* type — swapped per language below */
+  --font-display: 'Cormorant Garamond', 'Times New Roman', serif;
+  --font-text: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --display-weight: 400;
+  --display-leading: 1.04;
+  --display-tracking: -0.012em;
+  --text-leading: 1.65;
+  --kicker-size: 0.72rem;
+  --kicker-tracking: 0.24em;
+  --kicker-transform: uppercase;
+  --scale: 1; /* optical size correction between scripts */
+
+  /* fluid type */
+  --fs-hero: calc(clamp(2.9rem, 2rem + 5.4vw, 6.4rem) * var(--scale));
+  --fs-h2: calc(clamp(2.05rem, 1.5rem + 2.9vw, 4rem) * var(--scale));
+  --fs-h3: calc(clamp(1.35rem, 1.2rem + 0.6vw, 1.7rem) * var(--scale));
+  --fs-lead: clamp(1.06rem, 1rem + 0.35vw, 1.25rem);
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9rem;
+
+  /* space */
+  --gutter: clamp(20px, 5vw, 64px);
+  --wrap: 1240px;
+  --section: clamp(84px, 11vw, 168px);
+  --header-h: 68px;
+
+  /* shape */
+  --r-photo: 3px;
+  --r-card: 22px;
+  --r-pill: 999px;
+
+  /* motion */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-emph: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 0.4s;
-  --dur-mid: 0.8s;
-  --dur-slow: 1.2s;
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* —— Spacing scale —— */
-  --space-1: 0.5rem;
-  --space-2: 1rem;
-  --space-3: 2rem;
-  --space-4: 4rem;
-  --space-5: 8rem;
-
-  /* —— Layout —— */
-  --measure: 60ch;
-  --gutter: clamp(1.25rem, 5vw, 5rem);
+  --shadow-print: 0 1px 1px rgba(40, 30, 10, 0.05), 0 10px 24px -10px rgba(60, 45, 15, 0.22),
+    0 28px 60px -28px rgba(60, 45, 15, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 30px 70px -40px rgba(70, 50, 15, 0.3);
 }
 
-/* Arabic — calligraphic display, clean modern body. Tighter tracking (Arabic sets wide). */
-html[lang='ar'] {
-  --font-display: 'Aref Ruqaa', 'Times New Roman', serif;
-  --font-editorial: 'Aref Ruqaa', serif;
-  --font-body: 'Tajawal', ui-sans-serif, system-ui, sans-serif;
-  --tracking-display: 0;
+:root[lang='ar'] {
+  --font-display: 'Amiri', 'Cormorant Garamond', serif;
+  --font-text: 'IBM Plex Sans Arabic', 'Hanken Grotesk', sans-serif;
+  --display-leading: 1.32;
+  --display-tracking: 0;
+  --text-leading: 1.85;
+  --kicker-size: 0.92rem;
+  --kicker-tracking: 0;
+  --kicker-transform: none;
+  --scale: 1.02;
 }
 
-/* Hebrew — high-contrast serif display, clean body. */
-html[lang='he'] {
-  --font-display: 'Frank Ruhl Libre', Georgia, serif;
-  --font-editorial: 'Frank Ruhl Libre', serif;
-  --font-body: 'Assistant', ui-sans-serif, system-ui, sans-serif;
-  --tracking-display: 0;
+:root[lang='he'] {
+  --font-display: 'Frank Ruhl Libre', 'Cormorant Garamond', serif;
+  --font-text: 'Assistant', 'Hanken Grotesk', sans-serif;
+  --display-leading: 1.14;
+  --display-tracking: -0.005em;
+  --text-leading: 1.7;
+  --kicker-size: 0.9rem;
+  --kicker-tracking: 0.04em;
+  --kicker-transform: none;
+  --scale: 0.9;
+}
+
+@media (max-width: 720px) {
+  :root { --header-h: 60px; }
 }

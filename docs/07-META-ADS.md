@@ -18,6 +18,18 @@ in the office WhatsApp tab (`wa_ad_map`) + added as a `meta_campaign` option, or
 bookings fall into the base source. With every currently active ad mapped, any NEW
 booking landing in the base source is an unmapped-ad alarm (or a website fbclid lead).
 
+> **REMINDER — raise this with the owner before launching any ad that sends people to the
+> WEBSITE (not straight to WhatsApp), and at the redesign's go-live** (owner asked for this
+> reminder, 2026-12-05). The website's Meta Pixel (dataset `1016998854003703`) is ON in the
+> redesign but its **"Automatic advanced matching" is OFF by decision**: with it off, the pixel
+> reports page views / WhatsApp taps / form requests without the visitor's name or phone.
+> Recommendation given and accepted "for now": keep it off at launch; **turn it on when ads
+> start sending traffic to the site and optimise for form requests (Lead)** — that is when
+> better matching pays. Turning it on = the form's phone (hashed) goes to Meta, so in the same
+> step update the cookie-notice wording (`cookie.*` in `v2/src/i18n/locales/`) and the
+> Meta-cookie paragraph in `v2/privacy.html` (it currently says we do not send name or phone).
+> Details: `docs/08-REDESIGN-V2.md` → "Meta Pixel".
+
 ## Structure & lifetime results (as of 2026-08-25)
 
 ### Campaign: SARAB-Prospecting-Arabic-6.2026 — `120247006268370256` (ACTIVE)
@@ -544,6 +556,152 @@ totals will improve somewhat as quotes convert.
   deposit by day 21; next reel (bride's night, reel1 formula) week 5–6 as a NEW ad; optional
   warm ad set ₪20–25/d from week 2 (lead list + IG engagers 365d + 50% viewers); never edit
   the live ads (lesson 9).
+
+- **2026-10-23 — day-4 check (read-only; owner asked "how are we doing", nothing changed)**.
+  Ad set Oct 20–23 (day 4 partial): ₪328.74 · 11 convos · CPR ₪29.89 · CPM ₪34–39 (rising
+  daily 30.2 → 36.6 → 39.0 → 36.7) · CTR 2.5%. Daily: Oct 20 ₪83/3/₪27.7 · Oct 21 ₪109/3/₪36.5
+  · Oct 22 ₪76/3/₪25.4 (under the ₪100 budget) · Oct 23 so far ₪60/2/₪30.1; impressions
+  falling 2745 → 2995 → 1953 → 1638 while CPM climbs = delivery contracting, one-day signal
+  only. Per ad: `reel-farid-natalie` ₪183 / 6 / ₪30.5 · CTR 2.56% · 40 link clicks · 11
+  reactions · 6 saves · thruplay 3.9% · p25 19%; `reel1` ₪146 / 5 / ₪29.1 · CTR 2.33% · 20
+  link clicks · 1 reaction · 3 saves · thruplay 4.4% · p25 23% — neck and neck, Meta leaning
+  56/44 to the new reel; the new reel earns more engagement but converts clicks to chats at
+  15% vs reel1's 25%. Placements: IG Stories ₪135 / 6 / ₪22.6 (41% spend, 55% convos) · IG
+  Reels ₪75 / 2 / ₪37.4 · FB Reels ₪22 / 1 / ₪22.0 · FB feed ₪45 / 1 / ₪45.5 · IG feed ₪50 / 1
+  / ₪49.7 → the two feeds take 29% of spend for 2 convos (same shape as June; day-14 check).
+  **Like-for-like first 4 days**: June North launch (Jun 7–10) ₪343 / 103 / ₪3.33 (CPM ₪21,
+  CTR 3.58%) · Central launch (Aug 27–30) ₪523 / 19 / ₪27.5 (CPM ₪33.8, CTR 1.48%) · this
+  rerun ₪329 / 11 / ₪29.9. Verdict: inside the predicted ₪20–35 band, beats Central lifetime
+  (₪37.5), far below the ₪45 swap line — but **no launch honeymoon at all**: the audience
+  behaves like reel1 in its 7th June week (Jul 6–12 = ₪30.7), i.e. 7 weeks of rest bought
+  almost nothing; this is the saturated-North ceiling, not a creative problem.
+  **D1 cross-check**: 5 ad-tagged senders (referral present) = 4 brand-new numbers + 1 past
+  Meta client already مؤكد who re-clicked (list-as-suggestion effect); office rows: 2 ×
+  `North-10.2026-reel1` (عرض سعر ₪3,700 for an event on 2026-10-26; استفسار 10-23) + 1 ×
+  `North-10.2026-farid-natalie` (عرض سعر ₪2,100, 2027-07-08); one new ad-tagged number sits
+  under plain واتساب source (re-tag from the واتساب tab if it matters). Meta's 11 vs the
+  office's 5 = Meta's broader attribution; first-ever inbound numbers ran 0.6/day in the 3
+  weeks before launch and 1.75/day since (7 in 4 days) → the real ad-driven lift is ~5–7
+  new people so far. Reply speed is not the bottleneck: all 7 first-timers answered, 6 of
+  them within 4 min, slowest 18 min. **Bookings: 0 is on schedule** — June's 7.1%
+  convo→booking × 11 convos = 0.8 expected; at ~3 convos/day the day-21 checkpoint lands
+  at ~60 convos → ~4 bookings at June's rate, 1–2 at Central's 2.6%. Cost per booked event
+  at ₪30 CPR: ₪420 (June close rate) / ₪280 (WOW rate) / ₪1,150 (Central rate) — the
+  rerun's fate is the close rate, not the ads. Watch list: (1) the ₪3,700 Oct-26 quote is the
+  first realistic booking; (2) if the Oct-22 underspend + shrinking impressions repeat
+  through the weekend, the week-2 warm ad set / geography is the next lever, not a budget
+  raise; (3) day-7 CPR read on Oct 27; (4) week-3 verdict by quotes/deposits ≈ Nov 10.
+  No action taken; plan unchanged.
+
+- **2026-10-24 — day-5 "is the lead list choking delivery?" check (read-only; owner worried
+  the customer list is the whole audience and asked whether to pull it / make it a lookalike
+  before learning resets cost more; nothing changed)**. Verdict: **no — the list is not the
+  constraint and nothing was set up wrong.** Evidence (API, Oct 20–24 10:30 local):
+  (1) Settings re-verified: `advantage_audience` 1, `targeting_optimization` expansion_all,
+  `targeting_relaxation_types.custom_audience` 1 → the list is a suggestion; effective age
+  22–65, geo + mobile are the only hard limits. (2) Reach 5,389 unique people in 5 days,
+  frequency 1.9 (daily 1.2–1.6), against a list Meta shows as "below 1,000" (≈240–320 matched)
+  — delivery is 5–20× the list; a list-bound ad set would show reach ≤ ~320 and frequency
+  in the tens. (3) Age breakdown proves expansion beyond the 22–45 hint: 45–54 ₪42.6 / 4
+  convos / ₪10.7 (cheapest bucket, small sample), 55–64 ₪6.3, 65+ ₪1.9. (4) **Pacing is
+  identical to June, which had no list at all**: first 4 full days June 7–10 = ₪75 / ₪84 /
+  ₪82 / ₪101 = ₪343 (86% of ₪400); Oct 20–23 = ₪83 / ₪109 / ₪76 / ₪75 = ₪343 (86%). June
+  hit ₪100 only on day 4 and then ran ₪88–118/day. Meta's own help text: a daily budget may
+  be spent up to 75% over or under on a given day, ≤ 7× per week. (5) The real difference
+  vs June is price, not volume: CPM ₪36 vs ₪20 → ~28 vs ~48 impressions per ₪ — the
+  saturated-North auction, same conclusion as the day-4 entry. Hidden auto-lookalike
+  `120251532753170256` (1% IL, built by Meta from the list) is INACTIVE with undocumented
+  operation status 433 (400+ range = not usable; seed likely too small) — irrelevant, the ad
+  set expands to the whole geo, not to the lookalike. Why not a lookalike instead: as a hard
+  filter a 1% IL lookalike ∩ 52 towns would be a *smaller* audience than today's; as a
+  suggestion it is exactly what Meta already auto-built. Why not remove the list: it is a
+  significant edit → learning restarts (lesson 9), for a constraint that does not exist.
+  Day 5 so far ₪23.68 at 10:30 Sat — too early to read. Watch unchanged: day-7 read Oct 27
+  (7-day spend < ~₪600 with shrinking impressions + rising CPM → geography / warm ad set lever,
+  not the list, not budget); the day-4 watch list stands.
+
+- **2026-10-26 — day-7 read, office side only (owner: "barely any messages… a few ask for
+  צילום נוף… stop the campaign, or remove the custom audience?"; nothing changed, by
+  instruction)**. Office side first (D1, counts only); the Meta figures were added at the end
+  of this entry once the owner authenticated the MCP. **Ad-tagged unique senders
+  Oct 20–26: 11** = reel1 2 (Oct 21, 23; none since) + `reel-farid-natalie` 9 (Oct 21 1 ·
+  22 2 · 24 1 · 25 3 · 26 2) → the last four days were 100% new reel; Meta has tilted delivery
+  to it. First-ever inbound numbers: 16 in 7 days (2/1/2/2/2/5/2) vs 8 in the 14 days before
+  launch = 0.57 → 2.3/day, lift ≈ 12 people/week. Office rows since Oct 20: farid-natalie 6
+  استفسار + 1 عرض سعر (₪2,100, 2027-07-08); reel1 1 استفسار + 1 عرض سعر (₪3,700 for
+  2026-10-26 — still at quote status on the event day = lost); **0 deposits** (the 2 انستغرام
+  deposits and 2 مؤكد rows without a source are not campaign). **Intent check (keyword counts
+  over the new senders' inbound text, no content read)**: of the 8 first-time senders from the
+  new reel, 4 used photographer/photography words (مصور/تصوير/فوتو), 2 asked for the outdoor
+  couple session (نوف/سيشن/خارجي/צילום), 3 asked a price, only 1 used booth/AI words; reel1's 2
+  senders: 0 photographer words; the 6 organic first-timers: 1. → The montage (couple at the
+  curtain → cherry-blossom / garden portraits, **no on-screen text**) reads as a wedding
+  photographer's reel in Stories/Reels, where the caption is barely seen; caption D itself says
+  "بلا مصوّر" and is not the problem. Verdicts given: (1) **removing the customer list — no**
+  (day-5 entry stands: suggestion not filter, reach 5–20× the list, pacing = June without a
+  list; removal = learning restart for no effect). (2) **stopping = the owner's call, not a data
+  verdict**: on Meta's terms the set is on its predicted path (₪30 CPR band, 0 bookings expected
+  ≈ 1 by day 7), but with no honeymoon, flat volume and spend drifting to wrong-intent clicks,
+  day 21 would mostly buy more photographer inquiries at ~₪30 each. (3) The lever that matches
+  the complaint is the **new-reel ad, not the list and not the campaign**: pause
+  `reel-farid-natalie` and let reel1 carry the ₪100 to day 14 (clean intent, ~₪30 CPR
+  expected), and re-cut the montage with a guest-framed on-video hook as a NEW ad (lessons
+  7/9): H1 "ضيوفكم قبل وبعد" or H3 "كل ضيف بيطلع بصورة ستوديو" — **not H2** "هيك بطلعوا صور
+  عرسكم", which would deepen the photographer read. Side note: the צילום נוף asks are demand
+  for a couple-session add-on SARAB does not offer yet — log, don't chase.
+  **Meta (API, Oct 20–26, day 7 partial)**: ad set ₪573.47 · 18 convos · CPR ₪31.86 · reach
+  7,439 · freq 2.15 · CPM ₪35.9 · CTR 2.5% · 101 link clicks. Daily spend/convos: ₪83/3 ·
+  ₪109/3 · ₪76/3 · ₪75/2 · ₪97/2 · ₪106/3 · ₪27/2 (partial) → convos flat at 2–3/day, the
+  weekend reached full budget, CPM climbing (reel1 ₪28 → ₪47, new reel ₪35 → ₪46). Per ad:
+  reel1 ₪211 / 6 / ₪35.2 (34 link clicks, 17.6% click→chat, down from 25% at day 4);
+  `reel-farid-natalie` ₪362 / 12 / ₪30.2 (67 link clicks, 17.9%) → Meta gives it 63% of
+  spend. Office 11 unique ad-tagged senders vs Meta 18. At ~22 results/week the ad set can
+  never leave learning (needs 50/week) → "learning reset" is not an argument against pausing
+  one ad here. **Bottom line given to the owner**: keep the customer list; pause
+  `reel-farid-natalie` today; let reel1 run alone to Sun 2026-11-02 (expect the same 2–3
+  chats/day at ₪35–40, but booth intent); decide on Nov 2 by one number — a deposit. No
+  deposit and reel1 7-day CPR > ₪45 → pause the campaign and do not return to North with this
+  formula; next spend = the montage re-cut with a guest-framed on-video hook as a NEW ad +
+  a new geography. Volume will not come back in North at ₪100/day regardless. Owner to
+  confirm before any change. No action taken.
+
+- **2026-11-30 — Christmas campaign built (Ads-Manager DRAFT, not yet published) + office
+  wiring APPLIED in advance**. Owner asked whether anything is needed so WhatsApp leads land
+  on the right reel. Draft (API `object_state=draft`): campaign `SARAB-Prospecting-Christmas-12.2026`
+  `120252200403600256` (duplicate of the 10.2026 North campaign, OUTCOME_LEADS, draft status
+  PAUSED), ad set `SARAB-Christmas26` `120252200403640256` (₪50/day, CONVERSATIONS → WHATSAPP,
+  start 2026-11-30 12:34 local, 32 cities, age 22–65). Product = kindergarten Christmas photo
+  (framed print per child). Ads: `scan-Christmas-reel` `120252200403610256` (dup of
+  reel-farid-natalie; prefill "…بدي صورة العيد للروضة 🎄…") and `print-Christmas-reel`
+  `120252200403620256` (dup of reel1; prefill "…بدي ستوديو العيد للروضة 🎄…") → the
+  prefills differ, a second signal besides the ad id. **Wiring** (`ops/sql/2026-11-30-christmas-wiring.sql`,
+  guarded INSERTs): meta_campaign `Christmas-12.2026-scan` (id 56) + `Christmas-12.2026-print`
+  (57), wa_ad_map `120252200403610256|Christmas-12.2026-scan` (58) +
+  `120252200403620256|Christmas-12.2026-print` (59); options 55 → 59, the 55 old rows identical
+  (backups `ops/db-backups/2026-11-30-{pre,post}-christmas-wiring/`). Mapped on DRAFT ad ids —
+  in October the draft campaign id survived publishing unchanged; **re-verify the live ad ids
+  after publish** (if they differ: re-map in the واتساب tab, which also re-tags leads already
+  in the base source). Draft flags for the owner: (1) scan ad's stored `video_data.message`
+  still holds the wedding caption D while the editor text (media_sourcing_spec body) is the
+  Christmas copy — check the preview's primary text before publishing; (2) A+ "standard
+  enhancements" + video filtering are ON for scan, OFF for print (both were OFF in October).
+- **2026-12-08 — retargeting list built from the chats (owner request)**: rule = did NOT book
+  AND (event date still ahead OR never gave a date); past dates out. Method: read-only export of
+  `bookings` + `wa_messages`, one person = last 9 phone digits; office status/date first, then the
+  408 conversations with no office date (or no office row, or a future date) were read one by one
+  for a date said in the chat (d/m without a year = next occurrence after the message). Nothing
+  written to D1. Result **264 numbers** (226 event leads + 38 Christmas-kindergarten leads):
+  194 no date known, 70 date ahead (7 in Dec 2026, 63 in 2027). Left out: 258 numbers that never
+  wrote a real message (status reactions / unsupported), 169 date passed (85 office + 84 found in
+  chat), 65 booked/completed, 30 cancelled (4 of them future-dated), 25 not customers (suppliers,
+  wrong numbers, photographers asking about gear, market organisers), 9 date ahead but that date
+  is already booked by another client, 8 outside the service area, 7 stray one-liners, 5 guests
+  asking for their photos, 3 clear "not interested", 3 contacts of booked events. Blind spot:
+  a date said only by voice note or on a call (those stay as "no date"). Files (private, `ops/` is
+  not in git): `ops/audiences/retargeting-2026-12-08.csv` (`phone,country` for a Meta customer
+  list) + `-events-only`, `-christmas-kindergarten-only`, and `-details.csv` (every number with
+  its group, date and reason — the reusable record; next refresh only needs chats newer than
+  2026-12-08). Numbers never shown in a session.
 
 1. Launch week is anomalously cheap (₪3.59 CPR) — never judge a creative on week 1.
 2. Creative×audience lifespan here ≈ 6–8 weeks before CPR doubles. Plan a fresh reel

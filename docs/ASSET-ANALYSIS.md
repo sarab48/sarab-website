@@ -440,3 +440,195 @@ public/assets/
 - **Then:** Phase 5 — finalize copy in all 3 languages (esp. Levantine Arabic) with the owner,
   curate the strongest before/after pairs, polish type/timing. Then Phase 6 (perf/responsive/ship:
   bake-rotate + responsive-size all media, re-encode reels, lazy budgets, deploy).
+
+---
+
+## 9. Addendum — 2026-12-04 (redesign v2 · see `docs/08-REDESIGN-V2.md`)
+
+Read once from two contact sheets (the 40 live gallery afters + the 9 curated pairs) and
+three reel frame-strips. **Do not re-read these images — use this section.**
+
+### 9.1 Owner verdict on the first site (supersedes §1 "espresso-dark dominant")
+The warm-dark/espresso + gold-gradient direction was rejected (2026-12-04): "not professional,
+not elegant, not high-end luxury, I don't like the espresso colour". **v2 palette = variant B,
+taken further: pearl paper + ink + gold foil**, no brown, one neutral-black band.
+`v2/src/styles/tokens.css`: paper `#FAF7F2` / `#F4EEE4`, ink `#1B1A18`, gold `#B38F4F`,
+text-safe gold `#8C6B2E`, noir `#141312`.
+
+### 9.2 The current logo
+`public/assets/brand/brand-name-logo.jpg` (= root `LOGO-NAME4x.jpg`, same file, 2160²):
+a **gold-foil double S-wave** above "SARAB" (thin wide-tracked roman caps) and
+"AI PHOTOBOOTH", on white silk inside a thin gold rounded frame. This — not the older flat
+bronze "≈" in `logo/logo.jpg` — is the logo the owner uses now. `v2/tools/brand.py` lifts
+the gold off the silk into transparent WebP (lockup / mark / wordmark); clean on pearl and
+on black. The confirmation card (`booking-confirmation.png`) sets its Arabic in a Naskh
+(Amiri-like) with a small four-point star between hairlines → v2's Arabic display face
+and its `Ornament`.
+
+### 9.3 CORRECTION to §3 — before/after ARE subject-aligned
+§3 said the two states are "entirely different scenes… a wipe reveals a jarring mismatch".
+For the 9 curated pairs this is wrong: **the people sit in exactly the same place and pose
+in both frames; only the room and the light change.** A wipe therefore works beautifully
+(the guests stay put while the hall becomes the scene) and is far clearer to a stranger
+than a dissolve. v2's centrepiece is a drag/auto **wipe** (`v2/src/components/Compare.jsx`).
+Every after carries the event name + date bottom-LEFT and `@sarab_ai25` vertically
+bottom-right — never cover the bottom-left (it is the proof of "your names on every print").
+
+### 9.4 Style worlds (per after id — the 40 on the live site)
+| Style (key) | Ids |
+|---|---|
+| Candlelight ballroom (`candle`) | 01 111 118 129 193 66 76 80 205 |
+| Golden-hour garden / pergola (`garden`) | 03 08 12 132 156 169 178 232 46 94 99 |
+| White floral arch & drapes (`arch`) | 113 128 148 21 286 41 43 |
+| White wisteria (`wisteria`) | 154 216 |
+| Rose wall studio (`rose`) | 200 213 29 204 |
+| Grand chandelier ballroom, ivory & gold (`ballroom`) | 162 270 51 |
+| Blush rose arch / bokeh (`rosearch`) | 54 65 86 87 |
+
+Pairs: 05 ballroom · 17 garden · 53 garden · 76 candle · 80 candle (group of friends) ·
+81 garden (group) · 113 arch · 169 garden (father + two boys) · 295 wisteria (older couple).
+Every "before" is the same venue: beige hall, wall sconces, a column, on-camera flash.
+Bright styles (arch / wisteria / ballroom) sit best on the pearl page; 113 leads the hero.
+
+v2 manifesto (2026-12-04): pair **05** is laid down as two prints ("the photo" / "the portrait");
+its after carries an event stamp bottom-left, which reads well as a real print.
+
+**Per-portrait notes (looked at once, 2026-12-05, as two low-res contact sheets — do not redo).**
+The owner asked whether the styles wall should show 40+. Findings:
+- **All 40 come from only two events**, stamped bottom-left 20.05.2026 and 22.05.2026 (the
+  second is a groom's party — tarboush and abaya appear). The same guests recur across frames.
+- Heavy repetition: `garden` ×11 (two variants — open sunset pergola 03 12 132 156 169 178 99;
+  green woodland arch 08 232 46 94); `candle` has five near-identical "one man standing"
+  frames (01 111 129 193 76); 86 and 87 are the same two women in almost the same pose; the
+  man in 65 is the man in 66; the groom is in both 204 and 205.
+- Who is in each (for future swaps): couples 113 66 12 270 29 213 286 232 94 · friends 80 (girls,
+  group) 21 (women, group) 118 (two men) 156 (two women) 87/86 (two women) 51 (two teen boys) ·
+  families 99 (parents + girl) 169 (father + two boys) 178 (father + small boy) 132 (mother + son)
+  54 (mother + daughter) 216 (mother + small boy) 43 (girl in white + two boys) · small children
+  alone 148 · grandparents 200 · groom's moment 204 (kiss on the cheek) 205 (lifted by friends) ·
+  single women 154 162 41 46 08 · single men 01 (boy) 111 129 193 76 128 65.
+- **v2 wall = 20 of the 40** (`ORDER` in `v2/src/data/media.js`): `113 80 270 54 200 154 12 204
+  148 162 · 99 66 21 216 87 51 156 29 41 01` — 2–4 per look, each adding a look or a kind of
+  guest; pair-afters 76 and 169 left out because the Proof section already shows them.
+- Gap worth more than quantity: nothing here is from a graduation, a kindergarten/Christmas
+  party, a henna or a company event — the kinds of occasion the owner says have their own
+  styles. New portraits should come from those, and from more than two dates.
+
+> **Superseded for v2 on 2026-12-05 (same day, later):** the owner supplied a re-processed,
+> shareable set — see **§9.7**. The ids and the selection above describe the OLD 40 (still what
+> the live site shows); v2 no longer uses any of them.
+
+### 9.5 Reels (the three on the live site)
+- `lv_0_20260522135817` (23 s): 0–4.5 s a collage building on **black**; 4.9–15.1 s live
+  footage (two girls posing, operator at the camera with guests laughing, guests at the
+  booth, the prints board); 15.5 s+ letterboxed result stills. v2 uses only 4.9–15.1 s.
+  A small white heart outline is baked into the centre of the frame throughout.
+- `printed-1` (11 s): slow pan across the board of printed portraits.
+- `printed-2` (6.8 s): one print close-up (man in tuxedo, rose wall), then the board.
+
+### 9.6 v2 derived assets (never hand-edit — regenerate)
+`bash v2/tools/assets.sh` (pairs 1080 + 640 WebP, 40 afters 720 WebP, reels 720p, posters)
+and `python3 -I v2/tools/brand.py` (logo pieces, pearl silk from `brand/final.jpg`'s bottom
+band). Output: `v2/src/assets/` (~11 MB). Only people already published on the live site
+are used; adding a new face is the owner's decision (consent rule in `SARAB-CONTEXT/content.md`).
+
+### 9.7 The shareable set — `media-originals/pairs/` (owner, 2026-12-05) — v2's ONLY people photos
+Owner: "it has the photos I can share re-processed, more clear, higher quality. so use those
+instead of the old." Looked at once (two contact sheets + one larger sheet) — do not redo.
+
+- **39 photos, each as two files**: `NN_<source>_<style>_1-original.jpg` (4000×6000, as taken in
+  the hall) and `NN_<source>_<style>_2-final.jpg` (2160×3240, the portrait). sRGB, no profile,
+  no EXIF rotation. NN runs 01–47 with gaps. **NN is the id used in v2** (it is NOT the old
+  `wedding-NN` number — e.g. new 12 = old 113, new 16 = old 80, new 04 = old 05).
+- **Register: perfect in all 39** (edge correlation peaks at zero shift) — a wipe keeps every
+  person in place. Every final carries the event stamp bottom-left and `@SARAB_AI25` up the
+  right edge; 35 has no visible stamp.
+- **Three events** now: 20.05.2026 (beige hall, wall sconces), 22.05.2026 (wood-panel wall and
+  a door behind the guests), 29.06.2026 (plain white wall) — the third is new to the site.
+- **Two photos exist in two styles** (same original): 01 + 02, and 32 + 33.
+
+| Style (owner's file name → v2 key · label) | Ids |
+|---|---|
+| `Candlelit-Evening` → `candle` · Candlelight | 07 15 16 18 34 41 |
+| `sunset` → `garden` · Sunset garden | 03 06 13 17 23 44 |
+| `wedding` → `green` · Green garden (woodland arch) | 08 27 38 |
+| `wedding-white` → `arch` · White arch | 01 09 10 11 12 19 21 24 36 |
+| `wedding-wisteria` → `wisteria` · Wisteria | 20 32 37 43 |
+| `Faded-Romance` → `rose` · Rose wall (cream studio, rose drapes, fireplace) | 02 29 42 45 46 |
+| `seamless-gala-ballroom` → `ballroom` · Grand ballroom | 04 28 33 47 |
+| `wedding-magical` → `rosearch` · Rose arch | 14 |
+| `Petal-Cloud` → `petal` · Petal cloud (hanging-flower pavilion, mountain view) | 35 |
+
+Who is in each (date in brackets: a = 20.05, b = 22.05, c = 29.06):
+01/02 a young woman in a pink gown, alone (a) · 03 teen couple, red gown (a) · 04 couple, green
+dress + blue suit (a) · 06 couple, gold gown (a) · 07 and 08 the same couple, yellow dress (a) ·
+09 six women friends (a) · 10 four women (a) · 11 girl in white between two boys in suits (a) ·
+12 expecting couple, pink dress (a) · 13 couple, white-silver dress (a) · 14 mother + daughter (a) ·
+15 man, grey blazer (a) · 16 big group of the bride's friends (a) · 17 group of women, close (a) ·
+18 man in a tuxedo by a fireplace (b) · 19 young man, white suit (b) · 20 woman in red, alone (b) ·
+21 eight young women, one in red kneeling (b) · 23 father + two boys (b) · 24 expecting couple,
+navy dress + beige suit (b) · 27 couple, white suit + lilac dress (b) · 28 and 29 the same couple,
+blue-gold gown (b) · 32/33 couple, red dress + white shirt (b; she is the woman of 20) ·
+34 boy in a navy three-piece (a) · 35 woman in a black gown, alone (c) · 36 couple laughing face
+to face (c) · 37 grandparents (c) · 38 four adults, the grandparents among them (c) · 41 couple,
+red satin dress (c) · 42 the couple of 36 holding their baby (c) · 43 the same family, baby
+lifted in the air (c; the baby's head touches the top edge) · 44 three friends (b) · 45 the
+groom in tarboush and abaya, kissed on the cheek (b) · 46 and 47 the same man, white blazer (b).
+
+**What v2 uses** (`v2/src/data/media.js`; derived by `v2/tools/assets.sh`, which wipes the old
+derived files first):
+- Hero (4 pairs): **12** white arch · **16** candlelight friends · **08** green garden · **43** wisteria, baby.
+- Manifesto's two prints: **04**.
+- Proof (9 pairs, one per style, none a hero pair): 37 45 23 28 14 41 09 27 35.
+- Wall (20 of 39, all nine styles): `36 42 06 35 07 38 21 14 44 29 · 01 34 32 33 24 03 46 17 11 18`
+  — 32 and 33 side by side on purpose (same photo, two styles). A style chip shows *every*
+  portrait of that style (not only the wall's); chips exist for styles with 2+ portraits.
+- Sizes: pairs 1080×1620 + 640×960; wall tile 720×1080; lightbox 1200×1800 (loaded on open).
+- Still missing: anything from a graduation, a kindergarten/Christmas party, a henna or a
+  company event.
+
+### 9.8 Client messages — `media-originals/feedback/` (owner, 2026-12-06) — "In their words"
+The owner's own screenshots of WhatsApp messages clients sent him after their events
+("very good feedbacks, should we have these?"). **Read once, all 15 — do not re-read.**
+
+- **What they are**: WhatsApp Business, dark mode, English phone UI, 1440 px wide, each already
+  cropped by the owner to the message bubble(s): slate bubble (≈ `#1f272b`) on near-black doodle
+  wallpaper (≈ `#0a1216`), white Arabic text, a small ❤ reaction chip under most. Spoken
+  Galilee Arabic; two use the Hebrew word איכות ("quality"). Ten of the fourteen are
+  "good morning" messages sent the day after — hence the section's title.
+- **Privacy: 14 of 15 show no client name, no number, no profile photo.** The fifteenth,
+  `Screenshot_20261113_111638` (1440×4319), is the whole conversation and **shows a client's
+  phone number** in a quoted reply, plus the owner's own replies — **never use it**; its first
+  message is w12 on its own. Two messages address the owner by name ("Boulos") — his name, fine.
+- **Ids** (v2: `v2/tools/words.py` → `v2/src/assets/words/wNN.webp` + `meta.json`; order by date
+  in the file name, which is the screenshot's date, not always the message's):
+
+| id | file `Screenshot_…` | what the client says (gist) |
+|---|---|---|
+| w01 | 20260903_170315 | "Wow, what quality — the photos are stunning." (short; green reply strip above and the typing bar below are cut off by the tool) |
+| w02 | 20260924_133902 | All the guests asked where I found you; first time they see such an idea; "as if I'd gone to a studio for a private shoot"; "something luxurious"; can't wait for the album. **The strongest.** |
+| w03 | 20261011_111940 | Two bubbles. Everyone enjoyed, guests asked where you're from; gracious manner; "thank you, brother Boulos". |
+| w04 | 20261011_112159 | Everyone said it's the best idea we brought this season, unlike the rest; "surely not the last time". |
+| w05 | 20261014_101921 | Everything well organised, everyone loved the photos and asked about you; "something new". |
+| w06 | 20261014_101938 | "No one like you… God willing you'll be at all my celebrations." |
+| w07 | 20261021_112440 | Two bubbles. "An artist"; "so glad I chose you… no word can describe it". |
+| w08 | 20261024_122551 | "The zawye added something wonderful… everything was perfect." (client's own word: zawye; owner's 🤍 reply below is cut off by the tool) |
+| w09 | 20261024_122654 | "Dear Boulos… the best part of the party; everyone asked about you"; sorry for the late reply. (bubble's top edge was outside the owner's crop) |
+| w10 | 20261029_162403 | Not a single person who wasn't happy; "a new, lovely idea — you'll go far". (top edge outside the crop) |
+| w11 | 20261105_090447 | "We got home and everyone was still talking" — treatment, taste, class, smiles; professionalism and photo quality. |
+| w12 | 20261113_111710 | A bride, the morning after, long: the zawye and the idea, photos/quality/backgrounds; special thanks to the two operators — kind, patient, smiling. |
+| w13 | 20261118_191835 | "You were brilliant… did your part as it should be and more." (1328 px wide crop) |
+| w14 | 20261203_122027 | Four short bubbles: you honoured us; everyone happy with you and the photos, and their quality. (1207 px wide crop) |
+
+- **Treatment (built 2026-12-06)**: the bubbles are lifted off the wallpaper (found by tone,
+  drawn as rounded rectangles on their measured edges — a colour key left ragged edges because
+  the doodles are nearly the bubble's tone) and laid on the pearl paper with a soft shadow.
+  Nothing inside a bubble is changed. The slate reads as the page's ink; the ❤ chips and emoji
+  are the only colour. Shown at about phone size (a full bubble = 774 px file, ≈ 330–390 px on
+  screen); `fill` in `meta.json` keeps short bubbles short.
+- **On the page** (`v2/src/data/words.js`): six open the section in three columns of near-equal
+  height — (w02, w09) (w12, w01) (w11, w04); the other eight sit behind "read more" —
+  (w05, w10, w06) (w07, w13, w08) (w03, w14). On phones each column is a slide.
+- Full transcriptions (Arabic, as written) and the English / Hebrew translations are in the
+  locale files under `words.items` — translations are mine and a draft.
+

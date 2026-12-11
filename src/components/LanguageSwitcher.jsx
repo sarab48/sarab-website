@@ -1,24 +1,23 @@
 import { LANGUAGES } from '../i18n/config.js'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 
-// Minimal, accessible switcher. Visual styling is provisional (locks at Phase 2).
-export default function LanguageSwitcher() {
-  const { lang, setLang } = useI18n()
+export default function LanguageSwitcher({ className = '' }) {
+  const { lang, setLang, t } = useI18n()
   return (
-    <nav className="lang-switcher" aria-label="Language">
+    <div className={`lang ${className}`} role="group" aria-label={t('nav.lang')}>
       {LANGUAGES.map((l) => (
         <button
           key={l.code}
           type="button"
-          className={'lang-switcher__btn' + (l.code === lang ? ' is-active' : '')}
-          aria-pressed={l.code === lang}
+          className={'lang__btn' + (l.code === lang ? ' is-active' : '')}
           lang={l.code}
-          onClick={() => setLang(l.code)}
+          aria-pressed={l.code === lang}
           title={l.name}
+          onClick={() => setLang(l.code)}
         >
           {l.label}
         </button>
       ))}
-    </nav>
+    </div>
   )
 }

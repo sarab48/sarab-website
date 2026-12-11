@@ -1,31 +1,53 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n/I18nProvider.jsx'
-import { SITE, whatsappLink } from '../config.js'
-import SplitText from '../components/SplitText.jsx'
-import AmbientDust from '../components/AmbientDust.jsx'
-import { useMagnetic } from '../lib/useMagnetic.js'
+import { SITE } from '../config.js'
+import { useOccasion, OCCASIONS, OCCASION_BY_ID } from '../lib/occasion.jsx'
 import { attribution, hit } from '../lib/analytics.js'
+import { pixelTrack } from '../lib/pixel.js'
+import { niceDate, waFor, waLead } from '../lib/wa.js'
+import { CheckIcon, Ornament, WhatsAppIcon } from '../components/Icons.jsx'
+import { LogoMark } from '../components/Logo.jsx'
+
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 /*
-  Invitation — the booking moment, framed like a gold invitation card. WhatsApp deep-link +
-  a native lead form. Magnetic CTAs; a gold-dust burst celebrates a successful submit. Form
-  posts to SITE.formEndpoint when set; otherwise runs in demo mode (no network). WhatsApp
-  number + endpoint are owner TODOs in src/config.js.
+  The invitation. Date first — "is my date free?" is the question every client arrives
+  with — then just enough to answer it. The request goes to the SAME endpoint and in the
+  SAME shape as the current site (functions/api/book.js is untouched):
+      { name, phone, date, occasion, location, lang, attr, company(honeypot) }
+  `occasion` is sent in the office's own vocabulary (عرس / سهرة عروس / حنة …).
+  After sending, the visitor can continue on WhatsApp with the details already written.
 */
 export default function Booking() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const occ = useOccasion()
   const [status, setStatus] = useState('idle') // idle | sending | success | error
-  const submitRef = useMagnetic(0.3)
-  const waRef = useMagnetic(0.3)
+  const [sent, setSent] = useState(null)
+  const [occasion, setOccasion] = useState(occ.occasion || '')
+
+  // Picking an occasion in the hero pre-fills the form (and the other way round).
+  useEffect(() => { if (occ.occasion) setOccasion(occ.occasion) }, [occ.occasion])
 
   async function onSubmit(e) {
     e.preventDefault()
+    if (status === 'sending') return
+    const f = Object.fromEntries(new FormData(e.currentTarget).entries())
+    const data = {
+      name: (f.name || '').trim(),
+      phone: (f.phone || '').trim(),
+      date: f.date || '',
+      occasion: OCCASION_BY_ID[occasion]?.office || '',
+      location: (f.location || '').trim(),
+      company: f.company || '',
+      lang: document.documentElement.lang || '',
+      attr: attribution(), // utm / fbclid / referrer → automatic lead source in the office
+    }
     setStatus('sending')
-    const data = Object.fromEntries(new FormData(e.currentTarget).entries())
-    data.lang = document.documentElement.lang || ''
-    data.attr = attribution() // utm/fbclid/referrer → auto lead-source on the backend
     try {
-      if (SITE.formEndpoint) {
+      if (SITE.formEndpoint && !SITE.formDemo) {
         const res = await fetch(SITE.formEndpoint, {
           method: 'POST',
           headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -33,89 +55,116 @@ export default function Booking() {
         })
         if (!res.ok) throw new Error(`submit failed: ${res.status}`)
       } else {
-        await new Promise((r) => setTimeout(r, 600)) // demo mode
+        await new Promise((r) => setTimeout(r, 700)) // local review: nothing is sent
       }
       hit('submit')
+      pixelTrack('Lead') // only does anything if the Meta Pixel is on and the visitor agreed
+      setSent({ name: data.name, date: data.date, location: data.location, occasion })
       setStatus('success')
     } catch {
       setStatus('error')
     }
   }
 
-  const waText = t('booking.title')
+  const assure = t('booking.assure')
 
   return (
-    <section className="booking" id="book" aria-label={t('booking.kicker')}>
-      <AmbientDust count={14} seed={11} />
-      <div className="booking__inner">
-        <header className="booking__head" data-reveal-group>
-          <p className="kicker" data-reveal-item>{t('booking.kicker')}</p>
-          <SplitText as="h2" className="booking__title" text={t('booking.title')} />
-          <p className="booking__body" data-reveal-item>{t('booking.body')}</p>
-        </header>
-
-        <div className="booking__card" data-reveal="up">
-          <span className="booking__corner booking__corner--tl" aria-hidden="true" />
-          <span className="booking__corner booking__corner--tr" aria-hidden="true" />
-          <span className="booking__corner booking__corner--bl" aria-hidden="true" />
-          <span className="booking__corner booking__corner--br" aria-hidden="true" />
-
-        {status === 'success' ? (
-          <p className="booking__success" role="status">
-            <span className="booking__burst" aria-hidden="true">
-              {Array.from({ length: 14 }).map((_, i) => <i key={i} style={{ '--i': i }} />)}
-            </span>
-            {t('booking.form.success')}
-          </p>
-        ) : (
-          <form className="booking__form" onSubmit={onSubmit} onFocusCapture={(e) => { if (!e.currentTarget.dataset.started) { e.currentTarget.dataset.started = '1'; hit('form_start') } }}>
-            {/* Honeypot — humans never see it; the backend drops submissions that fill it. */}
-            <label className="field" style={{ display: 'none' }} aria-hidden="true">
-              <span className="field__label">Company</span>
-              <input className="field__input" name="company" type="text" tabIndex={-1} autoComplete="off" />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('booking.form.name')}</span>
-              <input className="field__input" name="name" type="text" autoComplete="name" required />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('booking.form.date')}</span>
-              <input className="field__input" name="date" type="date" required />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('booking.form.occasion')}</span>
-              <input className="field__input" name="occasion" type="text" />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('booking.form.location')}</span>
-              <input className="field__input" name="location" type="text" autoComplete="off" />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('booking.form.phone')}</span>
-              <input className="field__input" name="phone" type="tel" inputMode="tel" required />
-            </label>
-            {status === 'error' && (
-              <p className="booking__error" role="alert">{t('booking.form.error')}</p>
-            )}
-            <button ref={submitRef} className="btn btn--gold booking__submit" type="submit" disabled={status === 'sending'}>
-              {status === 'sending' ? t('booking.form.sending') : t('booking.form.submit')}
-            </button>
-          </form>
-        )}
-
-        <div className="booking__or">
-          <span>{t('booking.form.or')}</span>
+    <section className="book sec" id="book">
+      <div className="book__silk" aria-hidden="true" />
+      <div className="wrap book__grid">
+        <div className="book__intro">
+          <p className="kicker" data-r>{t('booking.kicker')}</p>
+          <h2 className="h2" data-r>{t('booking.title')}</h2>
+          <p className="lead" data-r>{t('booking.body')}</p>
         </div>
 
-        <a
-          ref={waRef}
-          className="btn btn--ghost booking__whatsapp"
-          href={whatsappLink(waText)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('booking.whatsapp')}
-        </a>
+        <div className="book__aside">
+          <ul className="book__assure" data-r-group>
+            {assure.map((s, i) => (
+              <li key={i} data-r><CheckIcon /> {s}</li>
+            ))}
+          </ul>
+          <div className="book__direct" data-r>
+            <span>{t('booking.or')}</span>
+            <a className="btn btn--line btn--lg" href={waFor(t, 'occasion', occ)} target="_blank" rel="noopener noreferrer" data-wa="book">
+              <WhatsAppIcon className="wa-glyph" /> {t('booking.whatsapp')}
+            </a>
+          </div>
+        </div>
+
+        <div className="card" data-r>
+          {status === 'success' && sent ? (
+            <div className="done" role="status">
+              <LogoMark className="done__mark" />
+              <p className="done__label">{t('booking.success.card')}</p>
+              <h3 className="done__title">{t('booking.success.title', { name: sent.name })}</h3>
+              <Ornament />
+              <dl className="done__facts">
+                {sent.date && (<div><dt>{t('booking.form.date')}</dt><dd>{niceDate(sent.date, lang)}</dd></div>)}
+                {sent.occasion && (<div><dt>{t('booking.form.occasion')}</dt><dd>{t(`occ.${sent.occasion}.name`)}</dd></div>)}
+                {sent.location && (<div><dt>{t('booking.form.location')}</dt><dd>{sent.location}</dd></div>)}
+              </dl>
+              <p className="done__body">
+                {sent.date ? t('booking.success.bodyDate', { date: niceDate(sent.date, lang) }) : t('booking.success.body')}
+              </p>
+              <p className="done__faster">{t('booking.success.faster')}</p>
+              <a className="btn btn--ink btn--lg" href={waLead(t, lang, sent)} target="_blank" rel="noopener noreferrer" data-wa="after-form">
+                <WhatsAppIcon className="wa-glyph" /> {t('booking.success.wa')}
+              </a>
+            </div>
+          ) : (
+            <form
+              className="form"
+              onSubmit={onSubmit}
+              onFocusCapture={(e) => {
+                if (!e.currentTarget.dataset.started) { e.currentTarget.dataset.started = '1'; hit('form_start') }
+              }}
+            >
+              {/* Honeypot — humans never see it; the backend drops submissions that fill it. */}
+              <label className="form__hp" aria-hidden="true">
+                Company
+                <input name="company" type="text" tabIndex={-1} autoComplete="off" />
+              </label>
+
+              <label className="field field--half">
+                <span className="field__label">{t('booking.form.date')}</span>
+                <input className="field__input" name="date" type="date" min={today()} required />
+              </label>
+              <label className="field field--half">
+                <span className="field__label">{t('booking.form.occasion')}</span>
+                <select className="field__input" name="occasionId" value={occasion}
+                  onChange={(e) => { setOccasion(e.target.value); occ.setOccasion(e.target.value || null) }}>
+                  <option value="">{t('booking.form.occasionPick')}</option>
+                  {OCCASIONS.map((o) => (
+                    <option key={o.id} value={o.id}>{t(`occ.${o.id}.name`)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">{t('booking.form.location')}</span>
+                <input className="field__input" name="location" type="text" autoComplete="address-level2"
+                  placeholder={t('booking.form.locationPh')} maxLength={160} />
+              </label>
+              <label className="field field--half">
+                <span className="field__label">{t('booking.form.name')}</span>
+                <input className="field__input" name="name" type="text" autoComplete="name" maxLength={120} required />
+              </label>
+              <label className="field field--half">
+                <span className="field__label">{t('booking.form.phone')}</span>
+                <input className="field__input" name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr"
+                  placeholder="05X-XXX-XXXX" maxLength={40} required />
+              </label>
+
+              {status === 'error' && <p className="form__error" role="alert">{t('booking.form.error')}</p>}
+
+              <button className="btn btn--ink btn--lg form__submit" type="submit" disabled={status === 'sending'}>
+                {status === 'sending' ? t('booking.form.sending') : t('booking.form.submit')}
+              </button>
+              <p className="form__fine">
+                {t('booking.form.privacy')} <a href="/privacy.html">{t('footer.privacy')}</a>
+              </p>
+            </form>
+          )}
         </div>
       </div>
     </section>

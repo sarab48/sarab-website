@@ -99,13 +99,50 @@ Confirm any stack change with the owner before introducing it.
 
 ## Running the project
 
-After scaffolding: `npm install`, then `npm run dev` for local development and
-`npm run build` for production. Document any deviations here as you set things up.
+`npm install`, then `npm run dev` (port 5180) for local development and `npm run build` for
+production (the live page, see "The live site" below).
 
 Backend (added at Step 1): `npm run build && npx wrangler pages dev dist` runs the site
 with the booking Function against a local D1. Schema: `wrangler d1 execute sarab-bookings
 --file db/schema.sql [--local|--remote]`. Config in `wrangler.toml`; deploy history and
 specifics in the progress log at the end of `docs/05-DEPLOY-AND-BACKEND.md`.
+
+## The live site = redesign v2 (live since 2026-12-11)
+
+The owner rejected the first design (dark espresso + gold: "not elegant, not high-end, nothing
+about the customer"); the redo was built 2026-12-04 in `v2/`, reviewed by him, and went live on
+**2026-12-11** ("Deploy the new website"). It is now the main site: `src/` + root `index.html`.
+Read `docs/08-REDESIGN-V2.md` first (go-live record at its end).
+
+- `npm run dev` → http://localhost:5180 (form in demo mode there; 5180 is the port his phone is
+  let through the firewall) · `node _vv2.mjs` → the site's checks (63) · `npm run build` →
+  `dist/` → `npx wrangler pages deploy dist` (deploys page + `functions/` + office together).
+- Docs 00–04 describe the first build — where they disagree with `docs/08` (dark canvas,
+  Three.js hero, English default), `docs/08` wins. The old first-build code is only in git
+  history (up to `100b24e`).
+- `/api/book` + `/api/hit` contracts are unchanged; the office (`public/office/`), `functions/`,
+  `db/`, `shared/` were not touched by the redesign.
+- Owner's facts (see the top of `docs/08`): Arabic says زاوية (not كشك) and بورتريت (not
+  بورتريه); the countdown is on the screen; never promise "seconds"; styles are a shared
+  collection per kind of occasion (+ custom on request), not designed per event; no selfie-box
+  feature table; the deposit line names no payment method and no "cash".
+- **Meta Pixel is ON** (runs only on sarabaibooth.com, only after the visitor's OK; first event
+  2026-12-11). Automatic advanced matching is OFF by the owner's decision — raise it again
+  whenever an ad sends people to the website. Privacy page: `public/privacy.html`.
+- **People photos come ONLY from `media-originals/pairs/`** — the re-processed set the owner said
+  he can share (2026-12-05). Never pull a face from `media-originals/before-after/` or
+  `media-originals/old-site-assets/` (the old `public/assets/`, moved out at go-live). Notes per
+  photo: `docs/ASSET-ANALYSIS.md` §9.7 (don't re-read the images). Pipeline: `tools/assets.sh`.
+- **Client messages come ONLY from `media-originals/feedback/`** (owner's WhatsApp screenshots,
+  2026-12-06), and only those that show no client name, number or profile photo.
+  `Screenshot_20261113_111638` shows a client's phone number — never use it. Notes per
+  message: `docs/ASSET-ANALYSIS.md` §9.8 (don't re-read the images); tool: `tools/words.py`.
+- Proof numbers (`src/data/facts.js`) are counted from the LIVE office with read-only SELECTs,
+  not from an old backup (recount 2026-12-06: 48 held / 21 towns / 23 confirmed 2027).
+- A private review copy can be published for the owner with `bash tools/preview.sh` (own
+  unlisted Pages project, static only, form in demo mode, noindex; name kept in
+  `ops/v2-preview.txt`, not in git) — only when he asks; `--delete` when done. The 12-06 one
+  was deleted at go-live.
 
 ## Definition of done
 
@@ -113,3 +150,12 @@ A visitor on a mid-range phone scrolls through a smooth, cinematic, trilingual o
 the before/afters land like a wow; the reels feel native to the world; and reaching the
 WhatsApp button or the lead form feels like the natural next step. It loads fast, works in
 all three languages and directions, and looks like nothing else in the region.
+
+## Shared summary
+
+This project keeps a summary at /home/admin9/HADDAD-TECH-PROJECTS/SARAB-CONTEXT/admin.md for my other projects to read.
+- When a task changes something worth knowing outside this project (numbers, results, decisions), update that file before finishing.
+- That file is the only thing this project writes outside its own folder. Never copy raw data there.
+- Cover only this project's area. Facts about me and the business live in about-me-and-sarab.md in the same folder.
+- Safe to share only: no client names, phone numbers, emails, payment details, IDs, keys or code. Totals, dates, campaign/reel names.
+- Keep it under one page. Date every number and replace old figures instead of piling them up.

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 
 /*
-  نگישות / accessibility widget (Israeli-market expectation, IS 5568 spirit):
-  font size, high contrast, stop motion. Settings persist in localStorage;
-  "stop motion" reloads so the capability gate (src/lib/capability.js) re-evaluates
-  and the whole experience starts in its calm variant.
+  נגישות / accessibility widget (Israeli-market expectation, IS 5568 spirit):
+  text size, high contrast, stop motion. Same storage key as the current site, so a
+  visitor's earlier settings carry over. "Stop motion" reloads so every animation
+  starts in its calm variant (src/lib/motion.js).
 */
 const KEY = 'sarab-a11y'
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') } catch { return {} } }
@@ -14,6 +14,7 @@ export function applyA11y() {
   const s = read()
   document.documentElement.style.fontSize = s.font && s.font !== 100 ? `${s.font}%` : ''
   document.documentElement.classList.toggle('a11y-contrast', !!s.contrast)
+  document.documentElement.classList.toggle('a11y-still', !!s.motionOff)
 }
 
 export default function A11yWidget() {
@@ -23,7 +24,7 @@ export default function A11yWidget() {
   useEffect(() => { applyA11y() }, [])
 
   const set = (patch) => {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch }))
+    try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch })) } catch { /* fine */ }
     applyA11y()
     force((x) => x + 1)
   }
@@ -40,7 +41,7 @@ export default function A11yWidget() {
         title={t('a11y.title')}
         onClick={() => setOpen(!open)}
       >
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path d="M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9 7h-6v11a1 1 0 1 1-2 0v-5h-2v5a1 1 0 1 1-2 0V9H3a1 1 0 1 1 0-2h18a1 1 0 1 1 0 2z" />
         </svg>
       </button>
