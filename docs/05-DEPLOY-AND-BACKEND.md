@@ -1258,3 +1258,92 @@ location").**
   `/api/book` and `/api/hit` answered inside the browser — no office row written.
   Meta Pixel fired for the first time (PageView, 21:43). Full record: docs/08, end.
 - Rollback: dashboard → Pages → sarab-website → Deployments → `ba3a5015` → Rollback.
+
+### 2026-12-13 — الأسواق: rented market spots (Christmas market) — LIVE (deploy `7fcbee69`)
+
+- Owner (12-13): a new kind of event — he was not booked, he **rents a spot at a market**
+  (Christmas market) and sells images to walk-up customers; several products with
+  different prices and costs. A booking row can't hold that (no client, no agreed price,
+  many days, many small sales), so it gets its own tab, **الأسواق**.
+- Migration `db/migrations/2026-12-13-markets.sql` — 4 NEW tables only (`markets`,
+  `products`, `market_sales`, `market_costs`); no existing table or row touched.
+- `functions/office/api/markets.js`. Bottom line, one formula (`bottomLine`):
+  **net = sales − product costs (qty × unit cost) − rent (agreed, counted in full) − other
+  costs**. Rent + rent_paid live on the market (rent_due shown). Paper/frames are counted
+  through each product's unit cost — the costs list says not to enter them again.
+- A sale copies name, price and cost when made (a later price change never rewrites an old
+  market); a sale with no cost known falls back to the product's current cost (flagged
+  until set). Sold products are hidden, never deleted. A market with data deletes only on
+  `force` (the office confirms with counts).
+- UI: market cards (state by dates: قادم / جارٍ الآن / انتهى), market view (tiles, covered /
+  short-by line, by product / day / payment method / busy hours, costs, end-of-day count
+  form, sales log with edit), product list, and **وضع البيع** — full-screen phone mode at
+  the kiosk: one tap = one sale (qty 1, chosen payment method, optional one-off price),
+  undo, today's totals + the market's net so far. Taps queue in localStorage first and
+  are sent after (uid → INSERT OR IGNORE), so a weak signal at the market loses nothing and
+  a resend never double-counts; queued taps also flush on page load. Screen wake lock.
+- Test `_vmarkets.mjs` (port 8786, 27 checks: exact P&L arithmetic, dedupe, snapshots,
+  cost fallback, undo, hide/force rules, phone sell mode incl. an offline tap that lands
+  once). `_vphotos`, `_vpayments`, `_vevpay` re-run clean (the shared editor now also reads
+  `<select>`s).
+- Gotcha (local only): deleting a booking leaves its `event_finances` row; a later test
+  booking can get the same SARAB number and find that stale row → `_vpayments` P&L checks
+  fail on a dirty local DB. Delete orphan rows before re-running.
+- **Live 2026-12-13 on the owner's OK** ("yes, put it live"). `ops/migrate-2026-12-13-markets.sh`
+  (git-ignored, with its backup `ops/db-backups/2026-12-13-pre-markets/`: 10 business tables
+  as JSON + counts) ran clean on the first pass, no classifier block: the 4 names were checked
+  absent first, 6 CREATE statements, then verified — 4 new tables empty with 11/7/14/7
+  columns + 2 indexes, every pre-existing table the same row count (bookings 603, payments
+  117, event_finances 48, wa_messages 11044, events 3264 …), every backed-up row identical.
+  Deployed after the migration: `7fcbee69` (1 changed file + functions bundle). Post-deploy:
+  apex + www 200, `/office` + `/office/api/markets` 302 to Access, deployment URL 403,
+  secrets unchanged (EMAIL_API_TOKEN, INVOICE4U_API_KEY, WA_WEBHOOK_TOKEN), `edit.` answering.
+  Rollback: Pages → Deployments → `6c1cf0df` (the new tables stay, unused).
+- Not in the Finance tab's totals and not in the date check yet (kept apart on purpose —
+  offered as follow-ups).
+
+### 2026-12-13 (2nd) — الأسواق SIMPLIFIED on the owner's word (deploy `47e07bd5`, replaces `7fcbee69`)
+
+- Owner, after seeing the first version: "I don't like it, at all. I want it simpler — add
+  new event/market, I add the date, place etc., rent, what product I had, what they cost,
+  what I sold them for, how many I sold… no separate product section. Just the event, as
+  usual, I add the data per event." **Decision, not to re-litigate: no shared product
+  list, no sell mode / per-sale logging, no per-day or payment-method breakdowns.**
+- Now: one table row per market (name, dates, place, pieces sold, sales, all costs, net);
+  click → inline form: name, from/to date, city, place, rent, workers, transport, other,
+  notes + the market's own product lines (product · cost per piece · sale price · how many
+  sold), live summary while typing. net = Σqty×price − Σqty×cost − rent − workers −
+  transport − other. Phone: list keeps name/date/sales/net, product lines keep the inputs.
+- Schema (`db/migrations/2026-12-13-markets-simple.sql`): markets + `workers`/`transport`/
+  `other`; new `market_items`; `products`/`market_sales`/`market_costs` dropped (verified
+  empty first). `markets.organizer`/`rent_paid` kept as columns, not shown. API rewritten
+  (`functions/office/api/markets.js`: GET list+totals; POST/PATCH with `items` replacing the
+  lines in one batch; DELETE). Office page rebuilt from the pre-markets version + the tab —
+  the shared editor helpers are back to unchanged.
+- `ops/migrate-2026-12-13-markets-simple.sh` on backup `ops/db-backups/2026-12-13-pre-markets-simple/`:
+  ran clean first pass; every table the same row count, the owner's one market (Bar'am,
+  2026-12-12, rent 300, entered in the first version) kept byte-identical + 3 empty cost
+  columns. Post-deploy: apex + www 200, `/office` + API 302 to Access, deployment URL 403,
+  secrets unchanged, `edit.` answering. Test `_vmarkets.mjs` rewritten (port 8786, 18 checks).
+
+
+### 2026-12-13 (3rd) — AI server cost relabel + «مصاريف أخرى» + market workers list (deploy `60a1e5ee`)
+
+- Owner: the event P&L field «أخرى» has always held the **cost of running the AI on the
+  servers** → relabelled «تشغيل AI (السيرفرات)» (column stays `other`, every value kept: 48
+  rows, 25–184 ₪, Σ 2,376 ₪); new «مصاريف أخرى» = `event_finances.misc_cost`, in COSTS (counts
+  in total_expenses / net). Markets got the same pair (`other` = AI, `misc_cost`).
+- Market workers: a list per market (`market_workers`: name optional, amount) — "the number of
+  workers and what each got paid (not the same)". Count + Σ shown in the form heading and a
+  العمال column in the list; net subtracts Σ workers. `markets.workers` (one total) kept,
+  unused — **no DROP**: the owner stopped an earlier attempt at a permission prompt ("we cannot
+  afford data loss"), so this migration is additive only and its script refuses any
+  DROP/DELETE/UPDATE statement; a non-NULL markets.workers would have been copied into the list
+  (none existed).
+- `ops/migrate-2026-12-13-ai-workers.sh`, backup `ops/db-backups/2026-12-13-pre-ai-workers/`:
+  every table same count, every backed-up row identical (new columns NULL); event P&L sums
+  before = after (48 rows, AI 2,376, expenses 32,113, net 56,737); the owner's market (Bar'am)
+  and its 2 product lines untouched. Post-deploy checks as before, all fine.
+- Tests: `_vmarkets.mjs` 23 checks (workers list, AI + other in markets and in the event P&L);
+  `_vphotos`, `_vevpay`, `_vpayments`, `_vfinance` all pass (`_vfinance`'s first check needs
+  the local DB free of old «رودينا اختبار» rows — a search hits the oldest one first).

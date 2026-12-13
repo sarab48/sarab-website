@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS event_finances (
   hours_cost     REAL,   -- ساعات — hours worked, INFO ONLY since 2026-09-16 (was summed as a cost)
   transport      REAL,   -- مواصلات
   printing       REAL,   -- طباعة صور
-  other          REAL,   -- أخرى
+  other          REAL,   -- تشغيل AI (السيرفرات) — labelled «أخرى» until 2026-12-13; it always held the AI server cost
   tax_pct        REAL,   -- نسبة الضريبة
   tax_value      REAL,   -- قيمة الضريبة
   total_expenses REAL,   -- إجمالي المصاريف
@@ -95,7 +95,8 @@ CREATE TABLE IF NOT EXISTS event_finances (
   -- info-only fields (2026-08-27) — never counted in total_expenses/net_profit
   -- (hours_cost joined them on 2026-09-16)
   photos_taken   REAL,   -- عدد الصور الملتقطة (غير المطبوعة)
-  bank           REAL    -- BANK — ما حوّله المالك للبنك من هذه المناسبة
+  bank           REAL,   -- BANK — ما حوّله المالك للبنك من هذه المناسبة
+  misc_cost      REAL    -- مصاريف أخرى (2026-12-13) — a cost, counts in total_expenses
 );
 
 -- سجل المدفوعات (2026-08-11): one row per payment received on a booking. The stored
@@ -230,3 +231,44 @@ CREATE TABLE IF NOT EXISTS import_archive (
   row_idx INTEGER NOT NULL,  -- 1-based Excel row number
   cells   TEXT NOT NULL      -- JSON array of the row's displayed values
 );
+
+-- الأسواق (2026-12-13; simplified the same day — db/migrations/2026-12-13-markets*.sql):
+-- a rented spot at a market or fair, entered like an event: dates, place, rent + costs,
+-- and its own product lines and workers.
+-- net = Σ qty×price − Σ qty×unit_cost − rent − Σ workers − transport − AI (other) − misc_cost.
+CREATE TABLE IF NOT EXISTS markets (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL,        -- اسم السوق
+  city        TEXT,                 -- المدينة
+  venue       TEXT,                 -- المكان
+  organizer   TEXT,                 -- (first design; no longer shown)
+  start_date  TEXT,                 -- من تاريخ (YYYY-MM-DD)
+  end_date    TEXT,                 -- إلى تاريخ
+  rent        REAL,                 -- الإيجار
+  rent_paid   REAL,                 -- (first design; no longer shown)
+  notes       TEXT,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  workers     REAL,                 -- (one total, replaced by market_workers 2026-12-13; kept, unused)
+  transport   REAL,                 -- المواصلات ₪
+  other       REAL,                 -- تشغيل AI (السيرفرات) ₪ — same meaning as event_finances.other
+  misc_cost   REAL                  -- مصاريف أخرى ₪
+);
+-- العمال of a market: one line per worker, each with what they were paid (2026-12-13).
+CREATE TABLE IF NOT EXISTS market_workers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  market_id  INTEGER NOT NULL,
+  name       TEXT,
+  amount     REAL,
+  pos        INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_mworkers_market ON market_workers(market_id);
+CREATE TABLE IF NOT EXISTS market_items (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  market_id  INTEGER NOT NULL,
+  product    TEXT NOT NULL,     -- المنتج
+  unit_cost  REAL,              -- تكلفة القطعة
+  price      REAL,              -- سعر البيع
+  qty        REAL,              -- كم بعت
+  pos        INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_mitems_market ON market_items(market_id);

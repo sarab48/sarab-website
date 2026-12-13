@@ -399,6 +399,53 @@
     padding:.55rem 1.2rem; z-index:50; display:none;
   }
   #toast.err{background:var(--warn); color:#2B120C}
+
+  /* ---------- الأسواق — one row per market + its inline form with product lines ---------- */
+  #mktbox tr.mrow.open{background:rgba(201,162,78,.1)}
+  #mktbox tr.mkedit, #mktbox tr.mkedit:hover{background:var(--panel-2); cursor:default}
+  .mkform{display:grid; gap:.6rem; padding:.2rem 0 .4rem}
+  .mkform .editgrid{margin:0}
+  .mkform .mkwide{grid-column:1 / -1}
+  .mkitems table{min-width:560px}
+  .mkitems tbody tr{cursor:default}
+  .mkitems td{padding:.35rem .4rem}
+  .mkitems input{padding:.4rem .5rem}
+  .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems td:nth-child(4) input{max-width:7.5rem}
+  .mksum{display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; padding:.6rem .8rem; border-radius:10px; background:rgba(201,162,78,.08); font-size:.9rem}
+  .mksum b{color:var(--ivory)} .mksum b.neg{color:var(--warn)} .mksum b.pos{color:var(--ok)}
+  .mkform .acts{display:flex; gap:.5rem; flex-wrap:wrap}
+  .mkh{color:var(--gold); font-weight:700; font-size:.9rem; margin-top:.2rem}
+  .mkh .muted{font-weight:500; font-size:.82rem}
+  .tablebox.mkstaff{max-width:560px}
+  .mkstaff table{min-width:0}
+  .mkstaff tbody tr{cursor:default}
+  .mkstaff td{padding:.35rem .4rem}
+  .mkstaff input{padding:.4rem .5rem}
+  .mkstaff th:nth-child(1), .mkstaff td:nth-child(1){width:2rem; text-align:center}
+  .mkstaff th:nth-child(4), .mkstaff td:nth-child(4){width:2rem}
+  .mkstaff td:nth-child(3) input{max-width:8rem}
+  /* phone: the list keeps name, date, sales, net; the form takes the full width and the
+     product lines keep only what is typed (the per-line totals live in the summary) */
+  @media (max-width:720px){
+    #mktbox>table{table-layout:fixed}
+    #mktbox>table>thead th:nth-child(3), #mktbox>table>thead th:nth-child(4), #mktbox>table>thead th:nth-child(5), #mktbox>table>thead th:nth-child(7),
+    #mktbox tr.mrow>td:nth-child(3), #mktbox tr.mrow>td:nth-child(4), #mktbox tr.mrow>td:nth-child(5), #mktbox tr.mrow>td:nth-child(7),
+    #mktbox>table>tfoot td:nth-child(3), #mktbox>table>tfoot td:nth-child(4), #mktbox>table>tfoot td:nth-child(5), #mktbox>table>tfoot td:nth-child(7){display:none}
+    #mktbox>table>thead th{white-space:normal}
+    #mktbox>table>thead th:nth-child(1){width:31%} #mktbox>table>thead th:nth-child(2){width:25%}
+    #mktbox>table>thead th:nth-child(6){width:21%} #mktbox>table>thead th:nth-child(8){width:23%}
+    #mktbox tr.mrow>td{padding:.5rem .4rem; font-size:.86rem}
+    #mktbox tr.mkedit>td{padding:.4rem}
+    .mkform .editgrid{grid-template-columns:1fr 1fr; padding:.6rem}
+    .mkitems table{min-width:0; table-layout:fixed}
+    .mkitems th:nth-child(5), .mkitems th:nth-child(6), .mkitems td:nth-child(5), .mkitems td:nth-child(6){display:none}
+    .mkitems th:nth-child(1), .mkitems td:nth-child(1){width:34%}
+    .mkitems th:nth-child(7), .mkitems td:nth-child(7){width:1.8rem}
+    .mkitems th{white-space:normal; font-size:.72rem; padding:.35rem .3rem}
+    .mkitems td{padding:.3rem .2rem}
+    .mkitems input{padding:.4rem .35rem}
+    .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems td:nth-child(4) input{max-width:none}
+  }
   #veil{position:fixed; inset:0; display:none; place-items:center; background:var(--bg); z-index:60; text-align:center; padding:2rem}
   @media (max-width:640px){ .drawer .body{grid-template-columns:1fr} .filters .search{max-width:none; flex:1} }
 </style>
@@ -421,6 +468,7 @@
   <button data-tab="cancellations">الإلغاءات</button>
   <button data-tab="whatsapp">واتساب</button>
   <button data-tab="finance">المالية</button>
+  <button data-tab="markets">الأسواق</button>
   <button data-tab="insights">التحليلات</button>
   <button data-tab="inventory">المخزون</button>
   <button data-tab="visitors">الزوار</button>
@@ -468,6 +516,7 @@
   <div class="pricing" id="capi" style="display:none"></div>
   <div class="pricing" id="whatsapp" style="display:none"></div>
   <div class="pricing" id="cancellations" style="display:none"></div>
+  <div class="pricing" id="markets" style="display:none"></div>
 </main>
 
 <div class="scrim" id="scrim"></div>
@@ -862,7 +911,7 @@ const GRID_HEAD = $('#grid thead').innerHTML;
 
 const EVF = [['booking_no','رقم الحجز'],['event_date','تاريخ المناسبة','date'],['city','المدينة'],['client','العميل'],
   ['price','السعر الكامل','number'],['paid','المدفوع','number'],['worker1','عامل 1','number'],['worker2','عامل 2','number'],
-  ['hours_cost','ساعات العمل (للمعلومات)','number'],['transport','مواصلات','number'],['printing','طباعة صور','number'],['other','أخرى','number'],
+  ['hours_cost','ساعات العمل (للمعلومات)','number'],['transport','مواصلات','number'],['printing','طباعة صور','number'],['other','تشغيل AI (السيرفرات)','number'],['misc_cost','مصاريف أخرى','number'],
   ['tax_pct','نسبة الضريبة %','number'],['tax_value','قيمة الضريبة','number'],
   // للمعلومات فقط — لا يدخلان في المصاريف ولا في الصافي
   ['photos_taken','📷 عدد الصور الملتقطة','number'],['bank','BANK','number']];
@@ -1325,6 +1374,198 @@ function renderInventory() {
       .then((r) => { INV = r; renderInventory(); toast('تم ✓'); })
       .catch((e) => { if (e.message !== 'unauthorized') toast('لم يُحفظ', true); });
   wireEditors($('#invbox', box), INVF, send);
+}
+
+// ---------- الأسواق — a rented spot at a market or fair, entered like an event ----------
+// Simplified 2026-12-13 on the owner's word ("just the event, as usual, I add the data per
+// event"): one row per market — dates, place, rent and costs — and inside it that market's
+// own workers (each with their own pay, 2026-12-13) and product lines (product, cost per
+// piece, sale price, how many sold). Saved totals come from the server
+// (functions/office/api/markets.js); the open form recalculates live with the same formula:
+// net = sales − product costs − rent − Σ workers − transport − AI servers (other) − misc_cost.
+
+let MKT = null;
+let mktOpen = null;   // id of the market whose form is open, 'new' for a new one, null = none
+const MKT_F = [['name','اسم السوق / المعرض'],['start_date','من تاريخ','date'],['end_date','إلى تاريخ','date'],
+  ['city','المدينة'],['venue','المكان'],['rent','الإيجار','number'],['transport','المواصلات','number'],
+  ['other','تشغيل AI (السيرفرات)','number'],['misc_cost','مصاريف أخرى','number'],['notes','ملاحظات']];
+const MKT_ERR = { 'missing-name': 'اكتب اسم السوق', 'item-name': 'كل سطر فيه أرقام يحتاج اسم المنتج' };
+
+const mktDates = (m) => !m.start_date ? '—'
+  : m.end_date && m.end_date !== m.start_date ? `${dmy(m.start_date)} – ${dmy(m.end_date)}` : dmy(m.start_date);
+const mktCls = (v) => (v < 0 ? 'neg' : v > 0 ? 'pos' : '');
+// A loss reads "-300 ₪" only inside a left-to-right island; in the RTL page it would flip.
+const mktMoney = (v) => (Number(v) < 0 ? `<bdi dir="ltr">${money(v)}</bdi>` : money(v));
+const mktR2 = (n) => Math.round(n * 100) / 100;
+const mktFail = (e) => { if (e.message !== 'unauthorized') toast(MKT_ERR[e.message] || 'لم يُحفظ', true); };
+
+async function loadMarkets() { MKT = await api('/office/api/markets'); renderMarkets(); }
+
+function mktItemRow(it = {}) {
+  return `<tr class="mkit">
+    <td><input data-i="product" value="${esc(it.product ?? '')}" placeholder="مثلاً: صورة مطبوعة"></td>
+    <td><input data-i="unit_cost" type="number" step="any" inputmode="decimal" value="${esc(it.unit_cost ?? '')}"></td>
+    <td><input data-i="price" type="number" step="any" inputmode="decimal" value="${esc(it.price ?? '')}"></td>
+    <td><input data-i="qty" type="number" step="any" inputmode="numeric" value="${esc(it.qty ?? '')}"></td>
+    <td class="num mkit-rev">—</td>
+    <td class="num mkit-pro">—</td>
+    <td><button type="button" class="paydel mkit-del" title="احذف هذا المنتج">✕</button></td>
+  </tr>`;
+}
+
+function mktWorkerRow(w = {}) {
+  return `<tr class="mkw">
+    <td class="num muted mkw-n"></td>
+    <td><input data-w="name" value="${esc(w.name ?? '')}" placeholder="الاسم (اختياري)"></td>
+    <td><input data-w="amount" type="number" step="any" inputmode="decimal" value="${esc(w.amount ?? '')}"></td>
+    <td><button type="button" class="paydel mkw-del" title="احذف هذا العامل">✕</button></td>
+  </tr>`;
+}
+
+function mktFormHtml(m) {
+  const fields = MKT_F.map(([k, l, kind]) => {
+    const v = m && m[k] != null ? m[k] : '';
+    const type = kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text';
+    const extra = kind === 'number' ? ' step="any" inputmode="decimal"' : '';
+    return `<div class="field${k === 'notes' ? ' mkwide' : ''}"><label>${l}</label><input data-k="${k}" type="${type}"${extra} value="${esc(v)}"></div>`;
+  }).join('');
+  const lines = (m && m.items ? m.items : []).map(mktItemRow).join('') + mktItemRow();
+  const crew = (m && m.staff && m.staff.length ? m.staff : [{}]).map(mktWorkerRow).join('');
+  return `<div class="mkform">
+    <div class="editgrid mkfields">${fields}</div>
+    <div class="mkh">👷 العمال <span class="muted mkw-sum"></span></div>
+    <div class="tablebox mkstaff"><table>
+      <thead><tr><th>#</th><th>العامل</th><th>كم أخذ</th><th></th></tr></thead>
+      <tbody>${crew}</tbody>
+    </table>
+    <div class="addrow"><button type="button" class="btn btn--ghost btn--sm mkw-add">+ عامل</button>
+      <span class="muted" style="font-size:.8rem">سطر لكل عامل، وكل واحد بأجره</span></div></div>
+    <div class="mkh">📦 المنتجات</div>
+    <div class="tablebox mkitems"><table>
+      <thead><tr><th>المنتج</th><th>تكلفة القطعة</th><th>سعر البيع</th><th>كم بعت</th><th>المبيعات</th><th>الربح</th><th></th></tr></thead>
+      <tbody>${lines}</tbody>
+    </table>
+    <div class="addrow"><button type="button" class="btn btn--ghost btn--sm mkit-add">+ منتج</button>
+      <span class="muted" style="font-size:.8rem">تكلفة القطعة = كم تكلّفك القطعة الواحدة (ورق، طباعة، إطار…)</span></div></div>
+    <div class="mksum"></div>
+    <div class="acts">
+      <button type="button" class="btn btn--sm mk-save">${m ? 'حفظ' : 'إضافة السوق'}</button>
+      ${m ? '<button type="button" class="btn btn--sm btn--danger mk-del">حذف</button>' : ''}
+      <button type="button" class="btn btn--ghost btn--sm mk-cancel">إلغاء</button>
+    </div>
+  </div>`;
+}
+
+function mktRecalc(form) {
+  let sold = 0, rev = 0, goods = 0;
+  $$('tr.mkit', form).forEach((tr) => {
+    const g = (k) => Number($(`[data-i="${k}"]`, tr).value) || 0;
+    const q = g('qty'), lr = q * g('price'), lc = q * g('unit_cost');
+    const has = $('[data-i="qty"]', tr).value !== '';
+    $('.mkit-rev', tr).innerHTML = has ? money(mktR2(lr)) : '—';
+    $('.mkit-pro', tr).innerHTML = has ? `<span class="${mktCls(lr - lc)}">${mktMoney(mktR2(lr - lc))}</span>` : '—';
+    sold += q; rev += lr; goods += lc;
+  });
+  let crewN = 0, crew = 0;
+  $$('tr.mkw', form).forEach((tr) => {
+    const name = $('[data-w="name"]', tr).value.trim(), amt = $('[data-w="amount"]', tr).value;
+    const counted = !!(name || amt !== '');
+    if (counted) { crewN++; crew += Number(amt) || 0; }
+    $('.mkw-n', tr).textContent = counted ? crewN : '';
+  });
+  $('.mkw-sum', form).textContent = crewN ? `— ${crewN} ${crewN === 1 ? 'عامل' : 'عمال'} · ${money(mktR2(crew))}` : '';
+  const f = (k) => Number($(`.mkfields [data-k="${k}"]`, form).value) || 0;
+  const rest = f('rent') + f('transport') + f('other') + f('misc_cost');
+  const net = mktR2(rev - goods - crew - rest);
+  $('.mksum', form).innerHTML = `
+    <span>المبيعات <b>${money(mktR2(rev))}</b> <small class="muted">(${mktR2(sold)} قطعة)</small></span>
+    <span>تكلفة المنتجات <b>${money(mktR2(goods))}</b></span>
+    <span>العمال <b>${money(mktR2(crew))}</b> <small class="muted">(${crewN})</small></span>
+    <span>الإيجار والمواصلات وAI والأخرى <b>${money(mktR2(rest))}</b></span>
+    <span>صافي الربح <b class="${mktCls(net)}">${mktMoney(net)}</b></span>`;
+}
+
+function mktCollect(form) {
+  const o = {};
+  $$('.mkfields input[data-k]', form).forEach((i) => { o[i.dataset.k] = i.value; });
+  o.items = $$('tr.mkit', form).map((tr) =>
+    Object.fromEntries($$('input[data-i]', tr).map((i) => [i.dataset.i, i.value])));
+  o.staff = $$('tr.mkw', form).map((tr) =>
+    Object.fromEntries($$('input[data-w]', tr).map((i) => [i.dataset.w, i.value])));
+  return o;
+}
+
+function wireMktForm(form, m) {
+  const tbody = $('.mkitems tbody', form);
+  const crewBody = $('.mkstaff tbody', form);
+  form.addEventListener('input', () => mktRecalc(form));
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('.mkit-del')) {
+      e.target.closest('tr.mkit').remove();
+      if (!$('tr.mkit', form)) tbody.insertAdjacentHTML('beforeend', mktItemRow());
+      mktRecalc(form);
+    } else if (e.target.closest('.mkit-add')) {
+      tbody.insertAdjacentHTML('beforeend', mktItemRow());
+      $('tr.mkit:last-child [data-i="product"]', tbody).focus();
+    } else if (e.target.closest('.mkw-del')) {
+      e.target.closest('tr.mkw').remove();
+      if (!$('tr.mkw', form)) crewBody.insertAdjacentHTML('beforeend', mktWorkerRow());
+      mktRecalc(form);
+    } else if (e.target.closest('.mkw-add')) {
+      crewBody.insertAdjacentHTML('beforeend', mktWorkerRow());
+      $('tr.mkw:last-child [data-w="name"]', crewBody).focus();
+    }
+  });
+  const done = (r, msg) => { MKT = r; mktOpen = null; renderMarkets(); toast(msg); };
+  $('.mk-save', form).onclick = () => {
+    const body = mktCollect(form);
+    api('/office/api/markets', { method: m ? 'PATCH' : 'POST', body: JSON.stringify(m ? { id: m.id, ...body } : body) })
+      .then((r) => done(r, 'حُفظ ✓')).catch(mktFail);
+  };
+  if (m) $('.mk-del', form).onclick = () => {
+    if (!confirm(`حذف «${m.name}» مع كل منتجاته نهائياً؟`)) return;
+    api('/office/api/markets', { method: 'DELETE', body: JSON.stringify({ id: m.id }) })
+      .then((r) => done(r, 'حُذف')).catch(mktFail);
+  };
+  $('.mk-cancel', form).onclick = () => { mktOpen = null; renderMarkets(); };
+  mktRecalc(form);
+}
+
+function renderMarkets() {
+  const box = $('#markets');
+  const ms = MKT.markets, t = MKT.totals;
+  const formRow = (m) => `<tr class="mkedit"><td colspan="8">${mktFormHtml(m)}</td></tr>`;
+  const row = (m) => `<tr class="mrow${mktOpen === m.id ? ' open' : ''}" data-id="${m.id}">
+      <td><b>${esc(m.name)}</b></td>
+      <td>${mktDates(m)}</td>
+      <td>${esc([m.city, m.venue].filter(Boolean).join(' · ')) || '—'}</td>
+      <td class="num">${m.staff_n || '—'}</td>
+      <td class="num">${m.sold || 0}</td>
+      <td class="num">${money(m.revenue)}</td>
+      <td class="num">${money(mktR2(m.goods + m.expenses))}</td>
+      <td class="num ${mktCls(m.net)}"><b>${mktMoney(m.net)}</b></td>
+    </tr>${mktOpen === m.id ? formRow(m) : ''}`;
+  box.innerHTML = `<div class="tablebox" id="mktbox"><table>
+    <thead><tr><th>السوق / المعرض</th><th>التاريخ</th><th>المكان</th><th>العمال</th><th>قطع مباعة</th><th>المبيعات</th><th>كل المصاريف</th><th>صافي الربح</th></tr></thead>
+    <tbody>${mktOpen === 'new' ? formRow(null) : ''}${ms.map(row).join('')
+      || (mktOpen === 'new' ? '' : '<tr><td colspan="8"><div class="empty">لا أسواق بعد — اضغط «+ سوق جديد»</div></td></tr>')}</tbody>
+    ${ms.length > 1 ? `<tfoot><tr><td>المجموع</td><td></td><td></td><td class="num">${t.staff_n}</td><td class="num">${t.sold}</td><td class="num">${money(t.revenue)}</td>
+      <td class="num">${money(mktR2(t.goods + t.expenses))}</td><td class="num">${mktMoney(t.net)}</td></tr></tfoot>` : ''}
+  </table>
+  <div class="addrow"><span class="muted" style="font-size:.8rem">سوق أو معرض تستأجر فيه مكاناً وتبيع فيه — اضغط على سوق لفتحه وتعديله</span>
+    <button class="btn btn--sm" id="mktNew" style="margin-inline-start:auto">+ سوق جديد</button></div></div>`;
+  $$('tr.mrow', box).forEach((tr) => tr.onclick = () => {
+    const id = Number(tr.dataset.id);
+    mktOpen = mktOpen === id ? null : id;
+    renderMarkets();
+  });
+  $('#mktNew', box).onclick = () => {
+    mktOpen = 'new';
+    renderMarkets();
+    $('#markets .mkfields [data-k="name"]').focus();
+  };
+  const form = $('.mkform', box);
+  if (form) wireMktForm(form, mktOpen === 'new' ? null : ms.find((m) => m.id === mktOpen));
 }
 
 // ---------- insights (تحليلات الحجوزات — business intelligence) ----------
@@ -3256,7 +3497,7 @@ $('#upcoming').onchange = (e) => { clearDateCheck(false); state.filters.upcoming
 $('#nopast').onchange = (e) => { clearDateCheck(false); state.filters.nopast = e.target.checked; loadRows(); };
 $('#order').onchange = (e) => { clearDateCheck(false); state.filters.order = e.target.value; loadRows(); };
 
-const PANES = { bookings: '#gridbox', callback: '#gridbox', calendar: '#calendar', cities: '#pricing', finance: '#finance', insights: '#insights', inventory: '#inventory', visitors: '#visitors', capi: '#capi', whatsapp: '#whatsapp', cancellations: '#cancellations' };
+const PANES = { bookings: '#gridbox', callback: '#gridbox', calendar: '#calendar', cities: '#pricing', finance: '#finance', insights: '#insights', inventory: '#inventory', visitors: '#visitors', capi: '#capi', whatsapp: '#whatsapp', cancellations: '#cancellations', markets: '#markets' };
 $$('#tabs button').forEach((b) => b.onclick = () => {
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
   state.tab = b.dataset.tab;
@@ -3264,7 +3505,7 @@ $$('#tabs button').forEach((b) => b.onclick = () => {
   $('#filters').style.display = pane === '#gridbox' ? '' : 'none';
   $('#dateVerdict').style.display = 'none';
   $('#calBox').style.display = 'none';
-  for (const sel of ['#gridbox', '#calendar', '#pricing', '#finance', '#insights', '#inventory', '#visitors', '#capi', '#whatsapp', '#cancellations']) $(sel).style.display = sel === pane ? '' : 'none';
+  for (const sel of ['#gridbox', '#calendar', '#pricing', '#finance', '#insights', '#inventory', '#visitors', '#capi', '#whatsapp', '#cancellations', '#markets']) $(sel).style.display = sel === pane ? '' : 'none';
   if (state.tab === 'calendar') loadCalendarTab().catch(() => {});
   else if (state.tab === 'cities') loadPricing().catch(() => {});
   else if (state.tab === 'finance') loadFinance().catch(() => {});
@@ -3274,6 +3515,7 @@ $$('#tabs button').forEach((b) => b.onclick = () => {
   else if (state.tab === 'capi') loadCapi().catch(() => {});
   else if (state.tab === 'whatsapp') loadWa().catch(() => {});
   else if (state.tab === 'cancellations') loadCancellations().catch(() => {});
+  else if (state.tab === 'markets') loadMarkets().catch(() => {});
   else loadRows();
 });
 

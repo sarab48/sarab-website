@@ -14,14 +14,16 @@ import { nameSql } from '../../../shared/names.js'
 // deliberately absent from COSTS so they never move total_expenses or net_profit.
 // hours_cost («ساعات») joined them on 2026-09-16: every row held the hours WORKED
 // (2/3/4), which had been summed as a ₪2–4 expense — it is a count, not a cost.
+// `other` is the AI server cost (labelled «أخرى» until 2026-12-13 — the owner: it always held
+// that); `misc_cost` («مصاريف أخرى», 2026-12-13) takes anything else. Both are costs.
 const EV_FIELDS = ['booking_no', 'event_date', 'city', 'client', 'price', 'paid', 'worker1',
-  'worker2', 'hours_cost', 'transport', 'printing', 'other', 'tax_pct', 'tax_value',
+  'worker2', 'hours_cost', 'transport', 'printing', 'other', 'misc_cost', 'tax_pct', 'tax_value',
   'photos_taken', 'bank']
 const EV_NUM = new Set(['price', 'paid', 'worker1', 'worker2', 'hours_cost', 'transport',
-  'printing', 'other', 'tax_pct', 'tax_value', 'photos_taken', 'bank'])
+  'printing', 'other', 'misc_cost', 'tax_pct', 'tax_value', 'photos_taken', 'bank'])
 const GEN_FIELDS = ['date', 'category', 'description', 'amount', 'method', 'notes']
 const GEN_NUM = new Set(['amount'])
-const COSTS = ['worker1', 'worker2', 'transport', 'printing', 'other', 'tax_value']
+const COSTS = ['worker1', 'worker2', 'transport', 'printing', 'other', 'misc_cost', 'tax_value']
 
 const bad = (error, status = 400) => Response.json({ ok: false, error }, { status })
 
