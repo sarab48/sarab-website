@@ -32,7 +32,11 @@ export async function onRequestGet({ request, env }) {
        WHERE type='scroll' AND ts >= datetime('now', ?1) GROUP BY k ORDER BY k`),
     q(`SELECT COUNT(DISTINCT session) AS n FROM events
        WHERE type='view' AND ts >= datetime('now', ?1)
-         AND (fbclid = 1 OR lower(COALESCE(utm_source,'')) IN ('facebook','fb','instagram','ig','meta'))`),
+         -- Paid only (same rule as functions/api/book.js): fbclid / ig+social ride on every
+         -- organic Instagram/Facebook link tap, so they alone don't make a visit an ad visit.
+         AND (lower(COALESCE(utm_medium,'')) IN ('paid','cpc','ppc','ad','ads','paid_social','paid-social','paidsocial')
+              OR (COALESCE(utm_campaign,'') != ''
+                  AND (fbclid = 1 OR lower(COALESCE(utm_source,'')) IN ('facebook','fb','instagram','ig','meta','an','msg'))))`),
     q(`SELECT extra AS k, COUNT(DISTINCT session) AS n FROM events
        WHERE type='section' AND extra IS NOT NULL AND ts >= datetime('now', ?1) GROUP BY extra`),
     q(`SELECT COALESCE(NULLIF(utm_campaign,''),'بدون حملة') AS k,

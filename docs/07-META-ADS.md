@@ -10,13 +10,13 @@ business `Sarab Studio` (`1204099529447124`).
 
 **Dashboard attribution rule**: base lead_source `إعلان ممول (Meta)` = any Meta ad NOT
 mapped to a named campaign (in practice ≈ reel1-North, which was 97% of unmapped spend)
-**+ website leads auto-attributed from utm/fbclid**. Named campaign sources (options
+**+ website leads that carry a PAID marker** (utm_medium paid/cpc/ads, or a utm_campaign on a Meta link; a utm_campaign naming an office campaign becomes that campaign). Since 2026-12-14 fbclid / `utm_source=ig&utm_medium=social` alone are NOT ads — Instagram adds them to every organic link tap; the 9 website leads labelled Meta until then (1 booked, SARAB-157) were Instagram-profile taps and were relabelled انستغرام. No ad has ever had a website destination: a future one must tag its URL `utm_medium=paid&utm_campaign=<office campaign name>`. Named campaign sources (options
 kind `meta_campaign`): `reel-wow-reaction` (North WOW ad set), `Central-reel1` and
 `Central-wow` (the two ads of the Central campaign — per-reel on purpose, so the
 booking-level A/B is readable; campaign total = sum of the two). New ads MUST be mapped
 in the office WhatsApp tab (`wa_ad_map`) + added as a `meta_campaign` option, or their
 bookings fall into the base source. With every currently active ad mapped, any NEW
-booking landing in the base source is an unmapped-ad alarm (or a website fbclid lead).
+booking landing in the base source is an unmapped-ad alarm (or a website lead from a paid-tagged link).
 
 > **REMINDER — raise this with the owner before launching any ad that sends people to the
 > WEBSITE (not straight to WhatsApp), and at the redesign's go-live** (owner asked for this

@@ -1401,3 +1401,38 @@ location").**
 - Tests: `_vprintcost.mjs` (port 8788, 13 checks); `_vevpay`, `_vphotos`, `_vpayments`,
   `_vprints`, `_vmarkets` pass; `_vfinance` 10/11 — its first check fails only on the known
   dirty local DB (an old «رودينا اختبار» row, see the 12-13 note), unrelated.
+
+### 2026-12-14 (3rd) — lead source, تاريخ الحجز, المتبقي (deploy `fc3c0e01`, rollback `5f0678d9`)
+
+- Owner asked why a website client who booked on go-live day (SARAB-157) carried the Meta
+  source when no ad runs. Cause: `book.js` read fbclid / `utm_source=ig` as a paid ad, but
+  Instagram adds `utm_source=ig&utm_medium=social&fbclid` to every link tapped in the app.
+  All 9 Meta-labelled website leads since July came from `l.instagram.com`; no ad has ever
+  had a website destination (all are click-to-WhatsApp).
+- `book.js`: paid = utm_medium paid/cpc/ppc/ad(s)/paid_social, or a utm_campaign on a Meta
+  link; a utm_campaign equal to a `meta_campaign` option becomes that campaign. Otherwise
+  ig / instagram ref → انستغرام, fb / facebook ref → فيسبوك, whatsapp ref → واتساب, fbclid
+  alone → no source (owner picks). `stats.js` «زيارات من إعلانات ميتا» uses the same paid
+  rule. Office `fromMeta` = مصدر العميل only (the fbclid fallback is gone, so relabelling a
+  booking takes it out of the CAPI tab).
+- تاريخ الحجز: the drawer always sends `booked_at` (blank → null), so the auto-stamp in
+  `bookings/[id].js` never fired (25/38 bookings since 08-02 had none). Now a blank counts
+  as not sent, and the stamp fires only when the status CHANGES into a booked one — an old
+  booking re-saved never gets today as its signing date. The 25 old blanks are left as they
+  are (real dates unknown).
+- المتبقي: price typed + عربون recorded in the same drawer sitting → the payment response
+  carried remaining NULL (server had no price yet) and wiped the field; the save stored
+  NULL (SARAB-157: price 2100, عربون 300, المتبقي blank → «—» in the grid). Now the drawer
+  recomputes after a payment when the server returns NULL, and `save()` fills a blank
+  المتبقي on a booked status with a price (price + extra − Σledger, else − deposit) unless
+  the owner edited the field. Only SARAB-157 was in that state live.
+- Live data (owner OK in-message): `ops/sql/2026-12-14-source-fix.sql`, backup
+  `ops/db-backups/2026-12-14-pre-source-fix/` (+ `-post-`). 9 rows lead_source → انستغرام
+  (ids 66 70 71 228 304 346 520 541 610), SARAB-157 remaining → 1800. Verified: same count
+  in every table, bookings 605/605 with only those columns on those rows changed, payments /
+  event_finances / options identical, money sums equal except Σremaining +1,800.
+- Deployed: apex + www 200, `/office` + API 302 to Access, secrets unchanged.
+- Tests: `_vsource.mjs` (port 8798, 20 checks: sources, booked_at, المتبقي in the drawer,
+  fromMeta; cleans its P&L rows too — a leftover one breaks `_vpayments` plSeeded on reuse
+  of the booking number). `_vpayments`, `_vcampaign`, `_vdeposit`, `_vextra`, `_vcancel`,
+  `_vinsights`, `_vgroup`, `_vprints`, `_vstaff` and `_vv2` (site, all) pass.

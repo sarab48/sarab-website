@@ -53,9 +53,17 @@ export async function onRequestPatch({ request, env, params }) {
   const raw = []   // SET clauses written in SQL, no bind (stamps that must not overwrite)
 
   // Turning into a real booking stamps تاريخ الحجز automatically (never overwrites an
-  // explicit value — neither one already saved nor one sent in this same edit).
-  if (BOOKED_STATUSES.includes(body.status) && !('booked_at' in body)) {
-    raw.push("booked_at = COALESCE(booked_at, date('now'))")
+  // explicit value — neither one already saved nor one sent in this same edit). The
+  // drawer sends every field, so a blank تاريخ الحجز arrives as '' → null and must count
+  // as "not sent" (until 2026-12-14 it blocked the stamp: 25/38 bookings had none). Only
+  // the moment the status CHANGES into a booked one stamps — an old booking that is
+  // merely re-saved must not get today's date as its signing date.
+  if (BOOKED_STATUSES.includes(body.status) && fields.booked_at == null) {
+    const before = await env.DB.prepare('SELECT status FROM bookings WHERE id = ?1').bind(Number(params.id)).first()
+    if (before && !BOOKED_STATUSES.includes(before.status)) {
+      delete fields.booked_at
+      raw.push("booked_at = COALESCE(booked_at, date('now'))")
+    }
   }
   // The cancellation record follows the status. Cancelling stamps تاريخ الإلغاء unless
   // this same edit sets it (the drawer sends every field, so an empty date must not

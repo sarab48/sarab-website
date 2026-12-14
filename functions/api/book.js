@@ -47,10 +47,27 @@ export async function onRequestPost({ request, env }) {
     fbclid: rawAttr.f ? 1 : 0,
     ref: field(rawAttr.r, 80),
   }
+  // A paid Meta ad is only what WE tag as one: a paid utm_medium, or a utm_campaign on a
+  // Meta link. fbclid and utm_source=ig&utm_medium=social are NOT ad signals — Instagram
+  // and Facebook add them to every link tapped in the app, the profile link included
+  // (2026-12-14: all 9 website leads labelled Meta until then were organic Instagram
+  // taps; no ad has ever had a website destination). A utm_campaign that names one of
+  // the owner's campaigns (options kind meta_campaign) becomes that campaign.
+  const metaLink = attr.fbclid || /^(facebook|fb|instagram|ig|meta|an|msg)$/i.test(attr.utm_source || '')
+  const paid = /^(paid|cpc|ppc|ads?|paid[_-]?social)$/i.test(attr.utm_medium || '') || (metaLink && !!attr.utm_campaign)
   let leadSource = null
-  if (attr.fbclid || /^(facebook|fb|instagram|ig|meta)$/i.test(attr.utm_source || '')) leadSource = 'إعلان ممول (Meta)'
-  else if (/instagram/i.test(attr.ref || '')) leadSource = 'انستغرام'
-  else if (/facebook/i.test(attr.ref || '')) leadSource = 'فيسبوك'
+  if (paid) {
+    leadSource = 'إعلان ممول (Meta)'
+    if (attr.utm_campaign) {
+      try {
+        const camp = await env.DB.prepare("SELECT value FROM options WHERE kind = 'meta_campaign' AND value = ?1 LIMIT 1")
+          .bind(attr.utm_campaign).first()
+        if (camp) leadSource = camp.value
+      } catch { /* the base Meta source is fine */ }
+    }
+  }
+  else if (/^(instagram|ig)$/i.test(attr.utm_source || '') || /instagram/i.test(attr.ref || '')) leadSource = 'انستغرام'
+  else if (/^(facebook|fb)$/i.test(attr.utm_source || '') || /facebook/i.test(attr.ref || '')) leadSource = 'فيسبوك'
   else if (/whatsapp/i.test(attr.ref || '')) leadSource = 'واتساب'
 
   let id

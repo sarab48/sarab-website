@@ -2057,13 +2057,12 @@ function renderWa() {
 
 const intlPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '972' + d.slice(1) : d; };
 // The base Meta source plus every campaign the owner added in the CAPI tab — a booking
-// carrying ANY of these in مصدر العميل is a Meta conversion.
+// carrying ANY of these in مصدر العميل is a Meta conversion. مصدر العميل alone decides —
+// a website fbclid is not an ad signal (Instagram adds it to every link tap, 2026-12-14),
+// and the owner's own choice of source must be able to take a booking out of this tab.
 const LEGACY_META = 'إعلان ممول (Meta)';
 const metaSources = () => [LEGACY_META, ...(state.meta?.options?.meta_campaign || [])];
-const fromMeta = (r) => {
-  if (metaSources().includes(r.lead_source)) return true;
-  try { return JSON.parse(r.extra || '{}').attribution?.fbclid === 1 } catch { return false }
-};
+const fromMeta = (r) => metaSources().includes(r.lead_source);
 
 // Split the Meta-sourced bookings so the real conversion count is never muddied by the
 // ones still on a deposit. مؤكد + مكتمل = 100%-approved, actual bookings; دفع العربون =
@@ -2086,8 +2085,7 @@ async function loadCapi() {
 }
 
 // Per-campaign funnel over every Meta-sourced booking: total leads (any status),
-// confirmed conversions + their value, deposits pending. Attribution-only rows
-// (fbclid, no listed source) fold into the base Meta entry.
+// confirmed conversions + their value, deposits pending.
 function campaignStats() {
   const byCamp = new Map(metaSources().map((c) => [c, { camp: c, leads: 0, conf: 0, confVal: 0, adv: 0 }]));
   for (const r of CAPI_ROWS) {
@@ -2645,6 +2643,12 @@ function afterPayMutation(bookingId, r) {
     if (state.tab === 'cancellations') loadCancellations().catch(() => {});
   }
   renderPayments(bookingId, r.payments);
+  // A price typed in the open form but not saved yet is unknown to the server, so it
+  // returns المتبقي blank — recompute it from the form instead of leaving it wiped
+  // (2026-12-14, SARAB-157: price + عربون entered in one sitting saved with no المتبقي).
+  if (state.editing === bookingId && r.booking && r.booking.remaining == null) {
+    $('#f_price')?.dispatchEvent(new Event('input'));
+  }
   loadReceipts(bookingId);
   loadMeta().catch(() => {});
 }
@@ -2910,6 +2914,15 @@ async function save() {
     if (kind === 'ro') continue;
     const el = $('#f_' + key);
     body[key] = kind === 'check' ? (el.checked ? 1 : 0) : el.value;
+  }
+  // A real booking with a price never saves with المتبقي blank (the table's المتبقي and
+  // the header's متبقٍ total read it). Same arithmetic as the live recalc above; a
+  // deliberate edit of the field (remainTouched) is left alone.
+  const priceNum = parseFloat(body.price);
+  if (body.remaining === '' && !state.remainTouched && Number.isFinite(priceNum)
+      && ['مؤكد', 'دفع العربون', 'مكتمل'].includes(body.status)) {
+    const owes = priceNum + (parseFloat(body.extra_amount) || 0);
+    body.remaining = owes - (state.payTotal != null ? state.payTotal : (parseFloat(body.deposit) || 0));
   }
   if (state.printsReady) {
     const lines = printsCollect();
