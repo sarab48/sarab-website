@@ -1381,3 +1381,23 @@ location").**
 - Tests: `_vprints.mjs` (port 8788, 28 checks: API rules, Finance follow, drawer on desktop
   and phone, cleanup); `_vextra` 26, `_vgroup` 34, `_vcancel` 48, `_vpayments` 42,
   `_vmarkets` all pass (run against 8788 by rewriting the port).
+
+### 2026-12-14 (2nd) — Finance: «تكلفة الصورة الواحدة» — cost of one print (deploy `5f0678d9`, rollback `6f052294`)
+
+- Owner: the event P&L field «طباعة صور» (`printing`) holds the NUMBER of prints and was summed
+  as ₪ because one print cost 1 ₪. Now prints come in sizes and with frames, so it costs more
+  for some events → new `event_finances.print_unit_cost`; printing cost = printing ×
+  COALESCE(print_unit_cost, 1). Every other rule unchanged (total_expenses = Σ costs,
+  net = paid − total_expenses). Live data before: 48 rows with a count, 74–514 prints, Σ 12,477.
+- `finance.js`: `costOf` in `recomputeEvent` (only place the costs are summed; month / KPI
+  figures read the stored total_expenses). Office: field relabelled «🖨 عدد الصور المطبوعة» +
+  new «تكلفة الصورة الواحدة ₪» (placeholder 1) with a live «تكلفة الطباعة = …» line under it
+  (`printCostHint`); the table note explains the rule.
+- Live: `ops/migrate-2026-12-14-print-unit-cost.sh` (backup `ops/db-backups/2026-12-14-pre-print-unit-cost/`):
+  one `ALTER … ADD COLUMN`, refuses anything else; verified every table the same count, every
+  backed-up row identical (new column NULL), event P&L sums equal (49 rows, price 88,110,
+  paid 88,850, printing 12,477, expenses 32,113, net 56,737). Deployed after; post-deploy
+  checks as before, all fine. No stored number changes until the owner edits a row.
+- Tests: `_vprintcost.mjs` (port 8788, 13 checks); `_vevpay`, `_vphotos`, `_vpayments`,
+  `_vprints`, `_vmarkets` pass; `_vfinance` 10/11 — its first check fails only on the known
+  dirty local DB (an old «رودينا اختبار» row, see the 12-13 note), unrelated.

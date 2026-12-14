@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS event_finances (
   worker2        REAL,   -- عامل 2
   hours_cost     REAL,   -- ساعات — hours worked, INFO ONLY since 2026-09-16 (was summed as a cost)
   transport      REAL,   -- مواصلات
-  printing       REAL,   -- طباعة صور
+  printing       REAL,   -- طباعة صور — the NUMBER of prints; cost = × print_unit_cost (NULL = 1 ₪)
   other          REAL,   -- تشغيل AI (السيرفرات) — labelled «أخرى» until 2026-12-13; it always held the AI server cost
   tax_pct        REAL,   -- نسبة الضريبة
   tax_value      REAL,   -- قيمة الضريبة
@@ -96,7 +96,10 @@ CREATE TABLE IF NOT EXISTS event_finances (
   -- (hours_cost joined them on 2026-09-16)
   photos_taken   REAL,   -- عدد الصور الملتقطة (غير المطبوعة)
   bank           REAL,   -- BANK — ما حوّله المالك للبنك من هذه المناسبة
-  misc_cost      REAL    -- مصاريف أخرى (2026-12-13) — a cost, counts in total_expenses
+  misc_cost      REAL,   -- مصاريف أخرى (2026-12-13) — a cost, counts in total_expenses
+  -- تكلفة الصورة الواحدة (2026-12-14): `printing` is the NUMBER of prints (it was counted as ₪
+  -- while one print cost 1 ₪); the printing cost = printing × COALESCE(print_unit_cost, 1).
+  print_unit_cost REAL
 );
 
 -- سجل المدفوعات (2026-08-11): one row per payment received on a booking. The stored

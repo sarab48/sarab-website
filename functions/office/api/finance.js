@@ -17,13 +17,19 @@ import { nameSql } from '../../../shared/names.js'
 // `other` is the AI server cost (labelled «أخرى» until 2026-12-13 — the owner: it always held
 // that); `misc_cost` («مصاريف أخرى», 2026-12-13) takes anything else. Both are costs.
 const EV_FIELDS = ['booking_no', 'event_date', 'city', 'client', 'price', 'paid', 'worker1',
-  'worker2', 'hours_cost', 'transport', 'printing', 'other', 'misc_cost', 'tax_pct', 'tax_value',
-  'photos_taken', 'bank']
+  'worker2', 'hours_cost', 'transport', 'printing', 'print_unit_cost', 'other', 'misc_cost', 'tax_pct',
+  'tax_value', 'photos_taken', 'bank']
 const EV_NUM = new Set(['price', 'paid', 'worker1', 'worker2', 'hours_cost', 'transport',
-  'printing', 'other', 'misc_cost', 'tax_pct', 'tax_value', 'photos_taken', 'bank'])
+  'printing', 'print_unit_cost', 'other', 'misc_cost', 'tax_pct', 'tax_value', 'photos_taken', 'bank'])
 const GEN_FIELDS = ['date', 'category', 'description', 'amount', 'method', 'notes']
 const GEN_NUM = new Set(['amount'])
 const COSTS = ['worker1', 'worker2', 'transport', 'printing', 'other', 'misc_cost', 'tax_value']
+// «طباعة صور» is the NUMBER of prints. While one print cost 1 ₪ the number was the cost; since
+// 2026-12-14 the row carries what one print cost (sizes, frames): cost = number × unit cost,
+// an empty unit cost meaning 1 ₪ — exactly what every earlier row was computed with.
+const costOf = (r, k) => k === 'printing'
+  ? (Number(r.printing) || 0) * (r.print_unit_cost == null || r.print_unit_cost === '' ? 1 : (Number(r.print_unit_cost) || 0))
+  : (Number(r[k]) || 0)
 
 const bad = (error, status = 400) => Response.json({ ok: false, error }, { status })
 
@@ -182,7 +188,7 @@ async function payload(env) {
 async function recomputeEvent(env, id) {
   const r = await env.DB.prepare('SELECT * FROM event_finances WHERE id = ?1').bind(id).first()
   if (!r) return
-  const total = COSTS.reduce((s, k) => s + (Number(r[k]) || 0), 0)
+  const total = Math.round(COSTS.reduce((s, k) => s + costOf(r, k), 0) * 100) / 100
   await env.DB.prepare('UPDATE event_finances SET total_expenses = ?1, net_profit = ?2 WHERE id = ?3')
     .bind(total, (Number(r.paid) || 0) - total, id).run()
 }

@@ -337,6 +337,7 @@
   /* الإلغاءات — a booking cancelled after paying: drawer strip, grid marker, tab detail */
   .field.cancel-only{background:rgba(201,123,106,.08); border-radius:8px; padding:.35rem .45rem}
   .field.extra-time{background:rgba(212,175,55,.07); border-radius:8px; padding:.35rem .45rem}
+  .pcost{display:block; font-size:.74rem; margin-top:.2rem}
   .field.extra-time input[readonly]{font-weight:700; opacity:.9 !important}
   /* 🔗 مناسبات العميل — one client, several dates (2026-10-20): the grid chip, the
      client's-dates filter chip, and the drawer strip listing every linked date */
@@ -928,7 +929,7 @@ const GRID_HEAD = $('#grid thead').innerHTML;
 
 const EVF = [['booking_no','رقم الحجز'],['event_date','تاريخ المناسبة','date'],['city','المدينة'],['client','العميل'],
   ['price','السعر الكامل','number'],['paid','المدفوع','number'],['worker1','عامل 1','number'],['worker2','عامل 2','number'],
-  ['hours_cost','ساعات العمل (للمعلومات)','number'],['transport','مواصلات','number'],['printing','طباعة صور','number'],['other','تشغيل AI (السيرفرات)','number'],['misc_cost','مصاريف أخرى','number'],
+  ['hours_cost','ساعات العمل (للمعلومات)','number'],['transport','مواصلات','number'],['printing','🖨 عدد الصور المطبوعة','number'],['print_unit_cost','تكلفة الصورة الواحدة ₪','number','1'],['other','تشغيل AI (السيرفرات)','number'],['misc_cost','مصاريف أخرى','number'],
   ['tax_pct','نسبة الضريبة %','number'],['tax_value','قيمة الضريبة','number'],
   // للمعلومات فقط — لا يدخلان في المصاريف ولا في الصافي
   ['photos_taken','📷 عدد الصور الملتقطة','number'],['bank','BANK','number']];
@@ -938,17 +939,19 @@ const INVF = [['item','الصنف'],['unit','الوحدة'],['qty_initial','ال
   ['qty_added','المُضاف','number'],['qty_used','المُستخدم','number'],['alert_at','حد التنبيه','number']];
 
 function egrid(def, obj) {
-  return '<div class="editgrid">' + def.map(([k, l, kind]) => {
+  return '<div class="editgrid">' + def.map(([k, l, kind, ph]) => {
     const v = obj && obj[k] != null ? obj[k] : '';
     let input;
     if (kind === 'date') input = `<input data-k="${k}" type="date" value="${esc(v)}">`;
-    else if (kind === 'number') input = `<input data-k="${k}" type="number" step="any" value="${esc(v)}">`;
+    // `ph` — a hint shown while empty (تكلفة الصورة الواحدة: empty counts as 1 ₪)
+    else if (kind === 'number') input = `<input data-k="${k}" type="number" step="any" value="${esc(v)}"${ph ? ` placeholder="${esc(ph)}"` : ''}>`;
     else if (kind && kind.startsWith('list:')) {
       const name = kind.slice(5);
       const opts = (state.meta && state.meta.options[name]) || [];
       input = `<input data-k="${k}" list="dle_${name}" value="${esc(v)}"><datalist id="dle_${name}">${opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
     } else input = `<input data-k="${k}" value="${esc(v)}">`;
-    return `<div class="field"><label>${l}</label>${input}</div>`;
+    const hint = k === 'print_unit_cost' ? '<small class="muted pcost"></small>' : '';
+    return `<div class="field"><label>${l}</label>${input}${hint}</div>`;
   }).join('') + `<div class="acts">
       <button class="btn btn--sm esave">${obj ? 'حفظ' : 'إضافة'}</button>
       ${obj ? '<button class="btn btn--sm btn--danger edel">حذف</button>' : ''}
@@ -956,6 +959,18 @@ function egrid(def, obj) {
     </div></div>`;
 }
 const collectGrid = (el) => { const o = {}; $$('input[data-k]', el).forEach((i) => o[i.dataset.k] = i.value); return o; };
+// تكلفة الطباعة, live under «تكلفة الصورة الواحدة»: number of prints × the cost of one
+// (empty = 1 ₪) — the same rule the server applies on save (finance.js costOf).
+function printCostHint(grid) {
+  const n = $('[data-k="printing"]', grid), u = $('[data-k="print_unit_cost"]', grid), out = $('.pcost', grid);
+  if (!n || !u || !out) return;
+  const cnt = Number(n.value) || 0, unit = u.value === '' ? 1 : (Number(u.value) || 0);
+  out.textContent = cnt ? `تكلفة الطباعة = ${money(Math.round(cnt * unit * 100) / 100)}` : '';
+}
+document.addEventListener('input', (e) => {
+  const g = e.target.closest && e.target.closest('.editgrid');
+  if (g && /^print(ing|_unit_cost)$/.test(e.target.dataset.k || '')) printCostHint(g);
+});
 
 // Expandable rows: click a row → inline editor; the add button prepends an empty one.
 // `extra(obj)` (optional) renders an info block above the editor — e.g. the booking's
@@ -971,6 +986,7 @@ function wireEditors(tablebox, def, send, extra) {
     ed.className = 'fedit';
     ed.innerHTML = `<td colspan="${tr.children.length}">${extra ? extra(obj) : ''}${egrid(def, obj)}</td>`;
     tr.after(ed);
+    printCostHint(ed);
     $('.esave', ed).onclick = () => send('PATCH', { id: obj.id, ...collectGrid(ed) });
     $('.edel', ed).onclick = () => confirm('حذف هذا السطر نهائياً؟') && send('DELETE', { id: obj.id });
     $('.ecancel', ed).onclick = closeEditors;
@@ -1306,7 +1322,7 @@ function renderFinance() {
         <td class="num muted">${sumCol(FIN.events, 'photos_taken') || '—'}</td>
         <td class="num muted">${money(sumCol(FIN.events, 'bank'))}</td></tr></tfoot>` : ''}
     </table>
-    <div class="addrow"><span class="muted" style="font-size:.8rem">اضغط على سطر للتعديل، والمصاريف والصافي (المدفوع − المصاريف) يُحسبان تلقائياً · ساعات العمل و📷 الصور وBANK للمعلومات فقط — لا تدخل في الحساب · ⏱ الوقت الإضافي يُسجَّل في نافذة الحجز</span><button class="btn btn--sm fadd">+ إضافة مناسبة</button></div></div>`)}
+    <div class="addrow"><span class="muted" style="font-size:.8rem">اضغط على سطر للتعديل، والمصاريف والصافي (المدفوع − المصاريف) يُحسبان تلقائياً · تكلفة الطباعة = عدد الصور المطبوعة × تكلفة الصورة الواحدة (فارغة = 1 ₪) · ساعات العمل و📷 الصور وBANK للمعلومات فقط — لا تدخل في الحساب · ⏱ الوقت الإضافي يُسجَّل في نافذة الحجز</span><button class="btn btn--sm fadd">+ إضافة مناسبة</button></div></div>`)}
 
     ${sec('fin_gen', '🧾 المصاريف العامة',
       `${FIN.general.length} سطراً · المجموع <b class="neg">${money(sumCol(FIN.general, 'amount'))}</b>`,
