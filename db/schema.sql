@@ -272,3 +272,18 @@ CREATE TABLE IF NOT EXISTS market_items (
   pos        INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_mitems_market ON market_items(market_id);
+
+-- التسعير بالصورة (2026-12-14 — db/migrations/2026-12-14-booking-prints.sql): a booking
+-- charged per print (kindergartens), one line per print size. When the lines are saved the
+-- booking's price = Σ unit_price × (actual_qty, else expected_qty), and its Finance row's
+-- price follows — everything else keeps reading bookings.price. No lines = a normal booking.
+CREATE TABLE IF NOT EXISTS booking_prints (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id    INTEGER NOT NULL,     -- bookings.id
+  size          TEXT,                 -- المقاس (e.g. 15x20)
+  unit_price    REAL,                 -- سعر الصورة ₪
+  expected_qty  REAL,                 -- العدد المتوقع (before the event)
+  actual_qty    REAL,                 -- العدد الفعلي (after the event) — wins when filled
+  pos           INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_bprints_booking ON booking_prints(booking_id);

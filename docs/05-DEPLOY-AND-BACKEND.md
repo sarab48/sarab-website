@@ -1347,3 +1347,37 @@ location").**
 - Tests: `_vmarkets.mjs` 23 checks (workers list, AI + other in markets and in the event P&L);
   `_vphotos`, `_vevpay`, `_vpayments`, `_vfinance` all pass (`_vfinance`'s first check needs
   the local DB free of old «رودينا اختبار» rows — a search hits the oldest one first).
+
+### 2026-12-14 — 🖨 السعر حسب الصور المطبوعة: per-print pricing on a booking (deploy `6f052294`, rollback `60a1e5ee`)
+
+- Owner: kindergarten events are charged **per print**, not a package — the price per print
+  depends on the print size and changes by season / event, and the final count is known only
+  after the event (children missing, others coming). Decision: it stays a **normal booking**
+  (calendar, deposit, payments, receipts, Finance unchanged) — only the price is made
+  differently. Not a market (markets have no client).
+- New table `booking_prints` (booking_id, size, unit_price, expected_qty, actual_qty, pos).
+  While a line has a price and a count, `bookings.price` = Σ unit_price × (actual, else
+  expected) — computed by the server on POST/PATCH (`cleanPrints` / `printsPrice` in
+  `functions/office/api/bookings.js`); `prints` not sent = lines untouched, `prints: []` =
+  lines removed and the typed price stands. A completed booking's Finance row
+  (`event_finances.price`) follows the lines on save (paid / costs untouched — net counts
+  money received). GET one returns `prints`; DELETE takes the lines with the booking.
+- Drawer: right under السعر الكامل + العربون, a one-line button «🖨 السعر حسب عدد الصور
+  المطبوعة»; opened = a line per size (المقاس · سعر الصورة · العدد المتوقع · العدد الفعلي ·
+  المجموع). The price fills itself and turns read-only, المتبقي follows through the usual
+  rule, the sum says «تقدير» until the real counts are in. اعتماد السعر refuses while lines
+  price the booking. Lines load with the drawer's existing GET (`loadGroup`) and are sent on
+  save only once loaded and only when there are/were lines — a failed load never wipes them.
+- Live: `ops/migrate-2026-12-14-booking-prints.sh` (backup `ops/db-backups/2026-12-14-pre-booking-prints/`,
+  13 business tables + counts + money sums): 2 CREATE statements, refuses anything else;
+  verified every table the same count (bookings 604, payments 117, event_finances 49,
+  wa_messages 11071 …), every backed-up row identical, money sums equal (bookings price
+  492,766 · payments 96,050 · Finance price 87,750 · net 56,737), new table empty. Deployed
+  after: apex + www 200, `/office` + API 302 to Access, deployment URL 403, secrets
+  unchanged, `edit.` answering.
+- The first per-print event, SARAB-156 (2026-12-14, 20 × 15x20 at 18 = 360 ₪), was entered
+  before the box existed: price + notes on the booking, its Finance row (seeded at مكتمل
+  with no price) still shows price 0 until the owner fills the box once and saves.
+- Tests: `_vprints.mjs` (port 8788, 28 checks: API rules, Finance follow, drawer on desktop
+  and phone, cleanup); `_vextra` 26, `_vgroup` 34, `_vcancel` 48, `_vpayments` 42,
+  `_vmarkets` all pass (run against 8788 by rewriting the port).

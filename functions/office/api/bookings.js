@@ -228,6 +228,59 @@ export async function samePhoneRows(env, row) {
     .bind(row.id, row.group_id || 0, digits.slice(-9)).all()).results
 }
 
+// ---------- التسعير بالصورة — per-print pricing (2026-12-14) ----------
+// Some events (kindergartens first) are charged per print instead of a package: a price per
+// print for each print size, the count expected beforehand and the real count after the
+// event. While lines exist, the booking's price IS their sum — so المتبقي, payments,
+// receipts, the calendar and the Finance tab keep reading the one price they always read.
+const r2 = (n) => Math.round(n * 100) / 100
+const numOrNull = (v) => {
+  if (v === undefined || v === null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+// Lines from the drawer: fully empty lines are dropped; the size may stay empty (one size).
+// Not an array → { prints: null } = "leave the saved lines alone".
+export function cleanPrints(raw) {
+  if (!Array.isArray(raw)) return { prints: null }
+  if (raw.length > 30) return { error: 'too-many-prints' }
+  const prints = []
+  for (const r of raw) {
+    const size = String((r && r.size) || '').trim().slice(0, 60) || null
+    const unit_price = numOrNull(r && r.unit_price)
+    const expected_qty = numOrNull(r && r.expected_qty), actual_qty = numOrNull(r && r.actual_qty)
+    if (!size && unit_price == null && expected_qty == null && actual_qty == null) continue
+    prints.push({ size, unit_price, expected_qty, actual_qty })
+  }
+  return { prints }
+}
+
+// The price the lines make: Σ price per print × count, the real count once it is typed,
+// the expected one until then. NULL when no line has both a price and a count yet —
+// then the booking's price is left as typed.
+export function printsPrice(prints) {
+  let total = 0, any = false
+  for (const p of prints || []) {
+    const q = p.actual_qty ?? p.expected_qty
+    if (p.unit_price == null || q == null) continue
+    total += p.unit_price * q
+    any = true
+  }
+  return any ? r2(total) : null
+}
+
+export const printRows = async (env, bookingId) => (await env.DB.prepare(
+  'SELECT * FROM booking_prints WHERE booking_id = ?1 ORDER BY pos, id').bind(bookingId).all()).results
+
+// The statements that replace a booking's lines (run in one batch).
+export const replacePrints = (env, bookingId, prints) => [
+  env.DB.prepare('DELETE FROM booking_prints WHERE booking_id = ?1').bind(bookingId),
+  ...prints.map((p, i) => env.DB.prepare(
+    `INSERT INTO booking_prints (booking_id, size, unit_price, expected_qty, actual_qty, pos)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6)`).bind(bookingId, p.size, p.unit_price, p.expected_qty, p.actual_qty, i)),
+]
+
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url)
   const where = []
@@ -303,6 +356,11 @@ export async function onRequestPost({ request, env }) {
     row.name = [row.first_name, row.last_name].filter(Boolean).join(' ')
   }
   if (!row.name && !row.phone) return Response.json({ ok: false, error: 'missing-fields' }, { status: 400 })
+  // Per-print lines sent with a new booking: their sum is its price.
+  const { prints, error: printsErr } = cleanPrints(body.prints)
+  if (printsErr) return Response.json({ ok: false, error: printsErr }, { status: 400 })
+  const fromPrints = printsPrice(prints)
+  if (fromPrints != null) row.price = fromPrints
   row.status ||= 'استفسار'
   row.added_at ||= new Date().toISOString().slice(0, 10)
   if (!row.booked_at && BOOKED_STATUSES.includes(row.status)) row.booked_at = row.added_at
@@ -324,10 +382,12 @@ export async function onRequestPost({ request, env }) {
   const sql = `INSERT INTO bookings (${cols.join(',')})
                VALUES (${cols.map((_, i) => `?${i + 1}`).join(',')})`
   const { meta } = await env.DB.prepare(sql).bind(...cols.map((c) => row[c])).run()
+  if (prints && prints.length) await env.DB.batch(replacePrints(env, meta.last_row_id, prints))
   const created = await env.DB.prepare('SELECT * FROM bookings WHERE id = ?1').bind(meta.last_row_id).first()
   await ensureEventFinance(env, created)
   const cityAdded = await ensureCityPrice(env, created)
   // Added straight in as a real booking → straight into the owner's Google Calendar.
   const calendar = await syncBookingCalendar(env, created, { onCalendar: BOOKED_STATUSES.includes(created.status) })
-  return Response.json({ ok: true, row: created, city_added: cityAdded, calendar, group: await groupRows(env, created.group_id) })
+  return Response.json({ ok: true, row: created, city_added: cityAdded, calendar, group: await groupRows(env, created.group_id),
+    prints: prints && prints.length ? await printRows(env, created.id) : [] })
 }

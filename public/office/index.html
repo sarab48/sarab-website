@@ -146,6 +146,23 @@
   .rcptform{display:grid; grid-template-columns:1fr 1fr; gap:.45rem}
   .rcptform .full{grid-column:1 / -1}
   .rcptprev{font-size:.78rem; white-space:pre-wrap; background:rgba(0,0,0,.2); border-radius:8px; padding:.5rem .6rem; max-height:16rem; overflow:auto}
+  /* 🖨 السعر حسب الصور المطبوعة — per-print pricing in the drawer (2026-12-14) */
+  .printbox{background:rgba(212,175,55,.07); border:1px solid var(--line); border-radius:10px; padding:.6rem .7rem; display:grid; gap:.45rem}
+  .printbox>.btn{justify-self:start}
+  .printbox .phead{display:flex; justify-content:space-between; align-items:baseline; gap:.6rem; flex-wrap:wrap}
+  .printbox .phead b{color:var(--gold)}
+  .printbox .pnote{font-size:.74rem}
+  .printbox table{width:100%; min-width:0; table-layout:fixed}
+  .printbox th{position:static; background:none; white-space:normal; font-size:.72rem; padding:.25rem}
+  .printbox td{padding:.25rem; border-bottom:0}
+  .printbox tbody tr{cursor:default}
+  .printbox input{padding:.4rem}
+  .printbox th:nth-child(1){width:24%} .printbox th:nth-child(5){width:17%} .printbox th:nth-child(6){width:1.9rem}
+  .printbox .prfoot{display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap}
+  .printbox .psum{font-size:.86rem}
+  .printbox .psum b{color:var(--ivory)}
+  #f_price.byprints{font-weight:700; opacity:.85}
+  @media (max-width:640px){ .printbox th:nth-child(5), .printbox td:nth-child(5){display:none} .printbox th:nth-child(1){width:30%} }
 
   /* pricing manager + drawer intel */
   .pricing{display:grid; gap:1rem}
@@ -2457,6 +2474,7 @@ async function loadIntel() {
   box.style.display = '';
 
   if (match) $('#usePrice').onclick = () => {
+    if ($('#f_price').readOnly) { toast('السعر هنا يُحسب من الصور المطبوعة 🖨', true); return; }
     $('#f_price').value = match.price;
     // الإجمالي والمتبقي follow through the drawer's own rule (ledger-aware, manual edit wins)
     $('#f_price').dispatchEvent(new Event('input'));
@@ -2748,6 +2766,8 @@ function openDrawer(id, presetDate, preset) {
   state.remainTouched = false;
   state.staffTouched = false;
   state.payTotal = null;
+  state.printsReady = false;   // 🖨 lines are sent on save only once they have loaded
+  state.printsHad = false;
   state.groupWith = (!row && preset && preset.groupWith) || null;
   $('#dTitle').textContent = row ? `${row.booking_no || '#' + row.id} — ${fullName(row)}`
     : preset ? `تاريخ آخر لـ ${fullName(preset.anchor)}` : 'حجز جديد';
@@ -2756,7 +2776,8 @@ function openDrawer(id, presetDate, preset) {
   const PAY_AT = F.findIndex(([k]) => k === 'payment_status') + 1;
   $('#dBody').innerHTML = '<div class="field full intel" id="intel" style="display:none"></div>'
     + '<div class="field full groupbox" id="groupbox" style="display:none"></div>'
-    + F.slice(0, PAY_AT).map(fieldHtml).join('')
+    + F.slice(0, PAY_AT).map((f) => fieldHtml(f)
+      + (f[0] === 'deposit' ? '<div class="field full printbox" id="printbox" style="display:none"></div>' : '')).join('')
     + (row ? '<div class="field full paybox" id="paybox"><span class="muted">💳 جارٍ تحميل المدفوعات…</span></div>'
       + '<div class="field full rcptbox" id="rcptbox"><span class="muted">🧾 جارٍ تحميل الإيصالات…</span></div>' : '')
     + F.slice(PAY_AT).map(fieldHtml).join('');
@@ -2788,6 +2809,7 @@ function openDrawer(id, presetDate, preset) {
   };
   $('#f_status').addEventListener('change', syncCancel);
   syncCancel();
+  if (!row) renderPrints([]);
   // occasion combo: choosing "➕ نوع آخر…" lets the owner type a brand-new type inline
   const occ = $('#f_occasion');
   if (occ && occ.tagName === 'SELECT') {
@@ -2873,6 +2895,10 @@ async function save() {
     const el = $('#f_' + key);
     body[key] = kind === 'check' ? (el.checked ? 1 : 0) : el.value;
   }
+  if (state.printsReady) {
+    const lines = printsCollect();
+    if (lines.length || state.printsHad) body.prints = lines;
+  }
   try {
     // A new city with a price auto-joins the price list — say so in the same toast.
     const cityNote = (r) => r.city_added ? ` · أُضيفت «${r.city_added}» لقائمة أسعار المدن` : '';
@@ -2899,6 +2925,99 @@ async function save() {
   }
 }
 
+// ---------- 🖨 السعر حسب الصور المطبوعة — per-print pricing (2026-12-14) ----------
+// Events charged per print instead of a package (kindergartens first): one line per print
+// size — the price of one print, the count expected beforehand, the real count after the
+// event. While a line has a price and a count, السعر الكامل is the sum of the lines (the
+// server computes the same on save, and the event's Finance row follows) and المتبقي
+// follows it through the drawer's usual rule. No lines = a normal booking: the box is
+// one small button.
+const prR2 = (n) => Math.round(n * 100) / 100;
+function printRowHtml(p = {}) {
+  const v = (k) => esc(p[k] ?? '');
+  return `<tr class="prl">
+    <td><input data-p="size" value="${v('size')}" placeholder="15x20"></td>
+    <td><input data-p="unit_price" type="number" step="any" inputmode="decimal" value="${v('unit_price')}"></td>
+    <td><input data-p="expected_qty" type="number" step="any" inputmode="numeric" value="${v('expected_qty')}"></td>
+    <td><input data-p="actual_qty" type="number" step="any" inputmode="numeric" value="${v('actual_qty')}"></td>
+    <td class="num prl-sum">—</td>
+    <td><button type="button" class="paydel prl-del" title="احذف هذا السطر">✕</button></td>
+  </tr>`;
+}
+
+function renderPrints(lines) {
+  const box = $('#printbox');
+  if (!box) return;
+  state.printsReady = true;
+  state.printsHad = lines.length > 0;
+  const open = lines.length > 0;
+  box.innerHTML = `
+    <button type="button" class="btn btn--sm btn--ghost" id="prOpen"${open ? ' style="display:none"' : ''}>🖨 السعر حسب عدد الصور المطبوعة (حضانات…)</button>
+    <div id="prBody" style="display:${open ? 'grid' : 'none'}; gap:.45rem">
+      <div class="phead"><b>🖨 السعر حسب الصور المطبوعة</b>
+        <span class="muted pnote">سطر لكل مقاس · العدد الفعلي بعد المناسبة يحلّ محل المتوقع</span></div>
+      <table><thead><tr><th>المقاس</th><th>سعر الصورة ₪</th><th>العدد المتوقع</th><th>العدد الفعلي</th><th>المجموع</th><th></th></tr></thead>
+        <tbody>${(open ? lines : [{}]).map(printRowHtml).join('')}</tbody></table>
+      <div class="prfoot"><button type="button" class="btn btn--ghost btn--sm" id="prAdd">+ مقاس آخر</button>
+        <span class="psum" id="prSum"></span></div>
+    </div>`;
+  box.style.display = '';
+  const tbody = $('#prBody tbody');
+  $('#prOpen').onclick = () => {
+    $('#prOpen').style.display = 'none';
+    $('#prBody').style.display = 'grid';
+    $('[data-p="size"]', tbody).focus();
+  };
+  $('#prAdd').onclick = () => {
+    tbody.insertAdjacentHTML('beforeend', printRowHtml());
+    $('tr.prl:last-child [data-p="size"]', tbody).focus();
+  };
+  box.addEventListener('input', printsRecalc);
+  box.addEventListener('click', (e) => {
+    if (!e.target.closest('.prl-del')) return;
+    e.target.closest('tr.prl').remove();
+    if (!$('tr.prl', tbody)) tbody.insertAdjacentHTML('beforeend', printRowHtml());
+    printsRecalc();
+  });
+  printsRecalc();
+}
+
+// The lines as typed, fully empty ones left out (the server drops them too).
+function printsCollect() {
+  return $$('#printbox tr.prl').map((tr) =>
+    Object.fromEntries($$('input[data-p]', tr).map((i) => [i.dataset.p, i.value.trim()])))
+    .filter((p) => Object.values(p).some((v) => v !== ''));
+}
+
+// Line sums + the price. The real count wins over the expected one, line by line.
+function printsRecalc() {
+  let total = 0, counted = 0, estimate = false, any = false;
+  $$('#printbox tr.prl').forEach((tr) => {
+    const val = (k) => { const t = $(`[data-p="${k}"]`, tr).value.trim(); return t === '' ? null : Number(t); };
+    const price = val('unit_price'), act = val('actual_qty'), exp = val('expected_qty');
+    const q = act ?? exp;
+    const ok = price != null && q != null && Number.isFinite(price) && Number.isFinite(q);
+    $('.prl-sum', tr).innerHTML = ok ? money(prR2(price * q)) : '—';
+    if (!ok) return;
+    any = true; total += price * q; counted += q;
+    if (act == null) estimate = true;
+  });
+  total = prR2(total);
+  const pf = $('#f_price');
+  pf.readOnly = any;
+  pf.classList.toggle('byprints', any);
+  pf.title = any ? 'يُحسب من الصور المطبوعة 🖨' : '';
+  // Only a real change moves the price (and through it الإجمالي / المتبقي) — opening a
+  // booking whose saved price already matches its lines changes nothing.
+  if (any && parseFloat(pf.value) !== total) {
+    pf.value = total;
+    pf.dispatchEvent(new Event('input'));
+  }
+  $('#prSum').innerHTML = !any ? '<span class="muted">اكتب سعر الصورة والعدد</span>'
+    : `السعر الكامل = <b>${money(total)}</b> · ${prR2(counted)} صورة <span class="muted">${estimate
+      ? '(تقدير حسب العدد المتوقع — أدخل العدد الفعلي بعد المناسبة)' : '(حسب العدد الفعلي)'}</span>`;
+}
+
 // ---------- 🔗 مناسبات العميل — one client, several dates (drawer strip) ----------
 // Each date is a full booking of its own (its own hall, city price, hours, staff, payments,
 // P&L row, calendar entry); the group only says "same client". The strip lists the
@@ -2916,6 +3035,9 @@ const gLine = (g, me) => `${dmy(g.event_date)} · ${esc(g.occasion || '—')} ·
 async function loadGroup(bookingId) {
   try {
     const r = await api('/office/api/bookings/' + bookingId);
+    // the per-print lines come with the same answer — rendered once per opening, so a
+    // relink refreshing the strip never wipes lines being typed
+    if (state.editing === bookingId && !state.printsReady) renderPrints(r.prints || []);
     renderGroup(bookingId, r.row, r.group || [], r.same_phone || []);
   } catch (e) {
     if (e.message !== 'unauthorized') { const b = $('#groupbox'); if (b) b.style.display = 'none'; }
