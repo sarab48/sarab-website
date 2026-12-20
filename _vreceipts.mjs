@@ -22,7 +22,14 @@ const KEY = 'test-key-0000'
 const docs = new Map()          // ApiIdentifier → document
 let nextNo = 70004
 let mode = 'ok'                 // ok | quota | lose-answer
-const calls = { create: 0, lookup: 0, badToken: 0 }
+const calls = { create: 0, lookup: 0, badToken: 0, list: 0 }
+// Receipts the owner made by hand inside Invoice4U (no ApiIdentifier, on no payment row).
+const HAND = [
+  { ID: 'h1', DocumentNumber: 70001, DocumentType: 3, Total: 1200, IssueDate: '/Date(1781989200000+0300)/',
+    ClientName: 'יד בדיקה', Status: 'פתוחה', CipherTextOriginal: 'hand1' },
+  { ID: 'h2', DocumentNumber: 30001, DocumentType: 2, Total: 1800, IssueDate: '/Date(1793916000000+0200)/',
+    ClientName: 'בית ספר בדיקה', Status: 'פתוחה', CipherTextOriginal: 'hand2' },
+]
 const stub = createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
@@ -34,6 +41,14 @@ const stub = createServer(async (req, res) => {
     calls.lookup++
     const d = docs.get(body.apiIdentifier)
     return send(200, { d: d ? { ...d, PrintOriginalPDFLink: null } : null })
+  }
+  if (req.url.endsWith('/GetDocuments')) {
+    calls.list++
+    if (mode === 'list-down') { res.writeHead(500); return res.end('down') }
+    const t = body.dr && body.dr.DocumentType
+    const all = [...HAND, ...docs.values()].filter((d) => d.DocumentType === t)
+      .map(({ _sent, PrintOriginalPDFLink, ...d }) => d)      // search answers carry no link
+    return send(200, { d: { Errors: [], Response: all } })
   }
   if (req.url.endsWith('/CreateDocumentWithIdentifierValidation')) {
     calls.create++
@@ -47,6 +62,7 @@ const stub = createServer(async (req, res) => {
     const made = {
       ID: crypto.randomUUID(), DocumentNumber: nextNo++, DocumentType: doc.DocumentType, Total: itemSum,
       TotalTaxAmount: 0, CipherTextOriginal: 'cipher' + nextNo, ApiIdentifier: doc.ApiIdentifier,
+      IssueDate: `/Date(${Date.now()}+0200)/`, ClientName: doc.GeneralCustomer?.Name, Status: 'פתוחה',
       PrintOriginalPDFLink: `https://newview.invoice4u.co.il/Views/PDF.aspx?cipher=c${nextNo}`, Errors: [], _sent: doc,
     }
     docs.set(doc.ApiIdentifier, made)
@@ -156,6 +172,29 @@ try {
   r = await R({ action: 'issue', payment_ids: [bAdv.id, adv.id], name: 'x' })
   results.oneBookingPerDoc = !r.ok
 
+  // 7b) «إيصالات صدرت»: one row per document, amount = its payments, the event attached.
+  aw = await get('/office/api/receipts')
+  const d4 = aw.issued.find((x) => x.doc_number === '70004'), d5 = aw.issued.find((x) => x.doc_number === '70005')
+  results.issuedList = !!d4 && !!d5 && d4.amount === 1500 && d4.n === 2 && d4.booking_id === A.id
+    && d4.event_date === '2031-05-20' && /cipher=/.test(d4.doc_url) && d5.amount === 400 && d5.n === 1
+    && aw.issued.filter((x) => x.doc_number === '70004').length === 1
+    && aw.issued_total === aw.issued.reduce((s, x) => s + x.amount, 0)
+    && !aw.issued.some((x) => x.doc_number == null)
+  // 7c) the hand-made ones (2026-12-20): listed once each, office ones never twice.
+  const hand = aw.issued.filter((x) => x.source === 'hand')
+  const h1 = hand.find((x) => x.doc_number === '70001'), h2 = hand.find((x) => x.doc_number === '30001')
+  results.handListed = hand.length === 2 && !!h1 && !!h2 && h1.amount === 1200 && h2.amount === 1800
+    && h2.doc_type === '2' && h1.issued_at === '2026-06-21' && h1.name === 'יד בדיקה'
+    && /cipher=hand1/.test(h1.doc_url) && h1.booking_id === null
+    && aw.hand_n === 2 && aw.hand_total === 3000 && aw.hand_error === null
+    && aw.issued.filter((x) => x.doc_number === '70004').length === 1
+    && aw.issued.filter((x) => x.doc_number === '70005').length === 1
+  await setMode('list-down')
+  const down = await get('/office/api/receipts')
+  await setMode('ok')
+  results.handDownDegrades = down.ok && !!down.hand_error && down.hand_n === 0
+    && down.issued.some((x) => x.doc_number === '70004') && !down.issued.some((x) => x.source === 'hand')
+
   // 8) UI: the drawer panel renders, preview shows the body.
   browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
@@ -169,14 +208,33 @@ try {
   await page.click('#rcPrev')
   await page.waitForSelector('#rcPreview .rcptprev', { timeout: 10000 })
   const prev = await page.textContent('#rcPreview')
-  await page.screenshot({ path: '/tmp/claude-1000/-home-admin9-HADDAD-TECH-PROJECTS-sarab-website/1afa5cd8-374a-4d71-922d-a4050222f9e2/scratchpad/rcpt-drawer.png' })
+  await page.screenshot({ path: (process.env.SHOTDIR || '/tmp/claude-1000') + '/rcpt-drawer.png' })
   results.uiPreview = /בדיקה/.test(prev) && /700/.test(prev) && /رمز 8/.test(prev)
   await page.evaluate((id) => openDrawerById(id), A.id)
   await page.waitForSelector('#rcptbox a.rchip.ok', { timeout: 10000 })
   results.uiIssuedChip = (await page.textContent('#rcptbox')).includes('70004')
+  await page.evaluate(() => closeDrawer())
+  await page.click('button[data-tab="finance"]')
+  await page.waitForSelector('#finrcptdone', { state: 'attached', timeout: 10000 })
+  const done = await page.textContent('#finrcptdone')
+  results.uiIssuedSection = done.includes('70004') && done.includes('1,500') && done.includes('70005')
+  results.uiHandRows = done.includes('30001') && done.includes('70001') && done.includes('يدوي') && done.includes('1,800')
+  await page.evaluate(() => { const d = document.querySelector('details[data-sec="fin_rcpt_done"]'); d.open = true; d.scrollIntoView({ block: 'start' }) })
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: (process.env.SHOTDIR || '/tmp/claude-1000') + '/rcpt-finance.png' })
   results.noBadToken = calls.badToken === 0
 } finally {
   if (browser) await browser.close()
+  // Booking A is مكتمل → it seeds a P&L row keyed on booking_no; remove it before the
+  // booking, or the next test that reuses the number finds it (_vpayments' plSeeded).
+  try {
+    const fin = await get('/office/api/finance')
+    for (const id of seeded) {
+      const no = (await get('/office/api/bookings/' + id)).row?.booking_no
+      const ev = no && fin.events.find((e) => e.booking_no === no)
+      if (ev) await send('/office/api/finance', { table: 'event', id: ev.id }, 'DELETE')
+    }
+  } catch { /* best effort */ }
   for (const id of seeded) await fetch(`${BASE}/office/api/bookings/${id}`, { method: 'DELETE' }).catch(() => {})
   shutdown()
 }

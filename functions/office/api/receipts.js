@@ -28,7 +28,7 @@
   Auth: ../_middleware.js. Secret: INVOICE4U_API_KEY.
 */
 import {
-  configured, buildDocument, createDocument, findExisting,
+  configured, buildDocument, createDocument, findExisting, listDocuments,
   methodProblem, receiptable, itemName, DOC_TYPE,
 } from '../../../shared/invoice4u.js'
 
@@ -82,7 +82,53 @@ async function awaiting(env) {
   ).all()
   const rows = r.results
   return { ok: true, configured: configured(env), awaiting: rows,
-    total: rows.reduce((s, p) => s + Number(p.amount), 0) }
+    total: rows.reduce((s, p) => s + Number(p.amount), 0), ...(await issuedList(env)) }
+}
+
+// «إيصالات صدرت» (2026-12-19): one row per document issued from the office, with the
+// sum of the payments it covers and the event it belongs to. Read-only.
+// 2026-12-20, owner: "show the hand-made receipts in the office too, so I always know
+// what I already have" — every receipt in the Invoice4U account is read live
+// (listDocuments) and those not issued from the office are added as source 'hand'
+// (number, date, amount, client name as printed, PDF; no booking — none is linked).
+// If Invoice4U can't be reached the office ones still show, with hand_error set.
+async function issuedList(env) {
+  const r = await env.DB.prepare(
+    `SELECT p.doc_number, MAX(p.doc_type) AS doc_type, MAX(p.doc_url) AS doc_url,
+            MIN(p.issued_at) AS issued_at, SUM(p.amount) AS amount, COUNT(*) AS n,
+            b.id AS booking_id, b.booking_no, b.name, b.first_name, b.last_name,
+            b.event_date, b.occasion, b.city
+     FROM payments p JOIN bookings b ON b.id = p.booking_id
+     WHERE p.doc_number IS NOT NULL
+     GROUP BY p.doc_number, b.id
+     ORDER BY issued_at DESC, p.doc_number DESC`
+  ).all()
+  const office = r.results.map((d) => ({ ...d, source: 'office' }))
+  const known = new Set(office.map((d) => `${d.doc_type || DOC_TYPE}-${d.doc_number}`))
+  let hand = [], hand_error = null
+  if (configured(env)) {
+    try {
+      hand = (await listDocuments(env))
+        .filter((x) => !known.has(`${x.type}-${x.number}`))
+        .map((x) => ({
+          source: 'hand', doc_number: x.number, doc_type: String(x.type), doc_url: x.url,
+          issued_at: x.date, amount: Number(x.total) || 0, n: 1, name: x.client, status: x.status,
+          booking_id: null,
+        }))
+    } catch (e) {
+      hand_error = String(e.message || e).slice(0, 200)
+    }
+  }
+  const issued = [...office, ...hand].sort((a, b) =>
+    String(b.issued_at || '').slice(0, 10).localeCompare(String(a.issued_at || '').slice(0, 10))
+    || Number(b.doc_number) - Number(a.doc_number))
+  return {
+    issued,
+    issued_total: issued.reduce((s, d) => s + Number(d.amount), 0),
+    hand_n: hand.length,
+    hand_total: hand.reduce((s, d) => s + d.amount, 0),
+    hand_error,
+  }
 }
 
 export async function onRequestGet({ request, env }) {

@@ -1436,3 +1436,74 @@ location").**
   fromMeta; cleans its P&L rows too — a leftover one breaks `_vpayments` plSeeded on reuse
   of the booking number). `_vpayments`, `_vcampaign`, `_vdeposit`, `_vextra`, `_vcancel`,
   `_vinsights`, `_vgroup`, `_vprints`, `_vstaff` and `_vv2` (site, all) pass.
+
+### 2026-12-19 — markets: expenses per day (deploy `8d1c5b78`, rollback `fc3c0e01`)
+- Owner, about the 3-day Christmas Factory market: "add the expenses for each day alone and
+  then we get also the total". A market whose dates span more than one day now shows a small
+  table in its form: one column per day (rent / transport / AI servers / other), a column
+  «للمعرض كله» (= the market's own fields: costs paid once, or entered before), a workers
+  row and per-day + grand totals. Each worker line has a day picker (none = whole event; a
+  new line copies the day above). One-day markets keep the plain fields. A day that holds a
+  cost never disappears when the dates change (shown "خارج التواريخ").
+- Data: new table `market_days` (market_id, day, rent, transport, other, misc_cost) + new
+  column `market_workers.day`. Totals = whole event + Σ days, so nothing entered before
+  changed. API `functions/office/api/markets.js`: `days` array replaces like `items`/`staff`;
+  refuses a day with costs but no date (`day-date`) or a date twice (`day-twice`).
+- Live migration `ops/migrate-2026-12-19-market-days.sh` (additive only, refuses anything
+  else), backup `ops/db-backups/2026-12-19-pre-market-days/`: every table same count, every
+  row identical, market sums equal (costs 469, workers 500, sales 2,230, goods 245.5).
+- Phone: the market form no longer runs off the screen (wide tables scroll in their own box;
+  this also fixed the product lines being cut).
+- Tests: `_vmarketdays.mjs` (port 8786, 20 checks) + `_vmarkets.mjs` (23) pass.
+
+### 2026-12-19 (2nd) — markets: products per day too (deploy `48f6f19d`, rollback `8d1c5b78`)
+- Owner: "what about the products costs and earnings and selling … why we don't have it per
+  day? make it better". A product is one row (name, cost of one piece, sale price) with a
+  «كم بعت» box per day; saved as one `market_items` line per product per day (new column
+  `market_items.day`; NULL = not split — old lines show under «بدون يوم» until moved). The
+  day table is now «حساب كل يوم»: each day's costs (typed), workers, day expenses, pieces
+  sold, sales, product costs and **net profit of the day**, plus whole-event and total
+  columns. Form order: fields → products → workers → day account → summary.
+- Live migration `ops/migrate-2026-12-19-market-item-days.sh` (one ADD COLUMN), backup
+  `ops/db-backups/2026-12-19-pre-market-item-days/`: all identical, market sums equal (costs
+  1,469 — the owner had already entered 2 days with the first version — workers 500, sales
+  2,230, goods 245.5).
+- Tests: `_vmarketdays.mjs` (32 checks) + `_vmarkets.mjs` (23) pass.
+
+### 2026-12-19 — المالية: «🧾 إيصالات صدرت» (issued receipts list) — LIVE (deploy `0ed8686a`, rollback `48f6f19d`)
+
+- Owner: a section showing the money he made receipts for — each amount, the total, and
+  the event. `GET /office/api/receipts` (no `booking`) now also returns `issued` (one row
+  per `doc_number` + booking: Σ amount of the payments it covers, n payments, doc_url,
+  issued_at, booking no / client / occasion / city / event date) and `issued_total`.
+  Read-only SELECT — no schema change, no migration, no write.
+- Finance tab: new collapsible section under «بانتظار إيصال رسمي»: رقم الإيصال (PDF link),
+  تاريخ الإصدار, الرقم, العميل, المناسبة (occasion · city + event date), المبلغ; head =
+  count · total (+ this year's total when different); row click opens the booking, the 🧾
+  link opens the PDF.
+- Shows only documents issued from the office. The hand-made Invoice4U documents
+  (70001–70003, 30001) are on no payment row, so they are not listed. Live at the time:
+  1 office document (70004, ₪1,500).
+- Tests: `_vreceipts.mjs` 20 checks (+ issuedList, uiIssuedSection; now also removes the
+  P&L row its مكتمل booking seeds — it was breaking `_vpayments` plSeeded on reuse);
+  `_vpayments` passes after it. `_vfinance` «lead starts with no رقم حجز» fails locally
+  because of its own leftover test booking (رودينا اختبار, SARAB-912) — not this change.
+
+### 2026-12-20 — «🧾 إيصالات صدرت» now shows the hand-made receipts too — LIVE (deploy `c1caf260`, rollback `0ed8686a`)
+
+- Owner saw ₪1,500 in the office vs ₪6,200 in Invoice4U (the hand-made 70001 ₪1,200,
+  70002 ₪300, 70003 ₪1,400, 30001 ₪1,800 + office 70004 ₪1,500) and asked to see all of
+  them in the office "so I always know what I already have".
+- `shared/invoice4u.js` `listDocuments()`: read-only `GetDocuments` search, one call per
+  type (3 and 2 — a combined `MultipleTypes` returns nothing), 8 s timeout. Proformas (5)
+  are left out — not money received. Search answers carry no PDF link field, the link is
+  built from `CipherTextOriginal`.
+- `receipts.js` `issuedList`: office rows (from payments, linked to the booking) + every
+  Invoice4U receipt not issued from the office as `source: 'hand'` (number, Israel issue
+  date, total, client name as printed, PDF; no booking). Matched on type+number, so an
+  office document is never listed twice. Invoice4U unreachable → office rows still show,
+  `hand_error` set, a ⚠ line in the section note. No DB write, no schema change.
+- Finance: hand rows carry a «✍ يدوي» chip and «صُنع في Invoice4U» (+ קבלה for type 2),
+  don't open a booking; total and year total include them. Live expected: 5 · ₪6,200.
+- Tests: `_vreceipts.mjs` 23 checks (+ handListed, handDownDegrades, uiHandRows; the stub
+  answers `GetDocuments` with two hand-made documents plus what it issued).

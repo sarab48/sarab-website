@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS import_archive (
 -- الأسواق (2026-12-13; simplified the same day — db/migrations/2026-12-13-markets*.sql):
 -- a rented spot at a market or fair, entered like an event: dates, place, rent + costs,
 -- and its own product lines and workers.
--- net = Σ qty×price − Σ qty×unit_cost − rent − Σ workers − transport − AI (other) − misc_cost.
+-- net = Σ qty×price − Σ qty×unit_cost − rent − Σ workers − transport − AI (other) − misc_cost − Σ market_days costs.
 CREATE TABLE IF NOT EXISTS markets (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   name        TEXT NOT NULL,        -- اسم السوق
@@ -262,9 +262,23 @@ CREATE TABLE IF NOT EXISTS market_workers (
   market_id  INTEGER NOT NULL,
   name       TEXT,
   amount     REAL,
-  pos        INTEGER
+  pos        INTEGER,
+  day        TEXT                  -- the day worked (2026-12-19); NULL = the whole event
 );
 CREATE INDEX IF NOT EXISTS idx_mworkers_market ON market_workers(market_id);
+-- Expenses per day of a multi-day market (2026-12-19 — db/migrations/2026-12-19-market-days.sql).
+-- The market's own rent/transport/other/misc_cost are the costs "for the whole event";
+-- every total = whole event + Σ days.
+CREATE TABLE IF NOT EXISTS market_days (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  market_id  INTEGER NOT NULL,
+  day        TEXT NOT NULL,         -- YYYY-MM-DD
+  rent       REAL,
+  transport  REAL,
+  other      REAL,                  -- تشغيل AI (السيرفرات)
+  misc_cost  REAL
+);
+CREATE INDEX IF NOT EXISTS idx_mdays_market ON market_days(market_id);
 CREATE TABLE IF NOT EXISTS market_items (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   market_id  INTEGER NOT NULL,
@@ -272,7 +286,8 @@ CREATE TABLE IF NOT EXISTS market_items (
   unit_cost  REAL,              -- تكلفة القطعة
   price      REAL,              -- سعر البيع
   qty        REAL,              -- كم بعت
-  pos        INTEGER
+  pos        INTEGER,
+  day        TEXT               -- the day it sold on (2026-12-19); NULL = not split by day
 );
 CREATE INDEX IF NOT EXISTS idx_mitems_market ON market_items(market_id);
 

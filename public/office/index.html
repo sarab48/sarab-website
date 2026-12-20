@@ -428,7 +428,10 @@
   .mkitems tbody tr{cursor:default}
   .mkitems td{padding:.35rem .4rem}
   .mkitems input{padding:.4rem .5rem}
-  .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems td:nth-child(4) input{max-width:7.5rem}
+  .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems .mki-q input{max-width:7.5rem}
+  .mkitems th small{display:block; font-weight:500; font-size:.72rem}
+  .mkform.multi .mkitems .mki-q input{max-width:5.5rem; text-align:center}
+  .mkitems th.mki-x, .mkitems td.mki-x{width:2rem}
   .mksum{display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; padding:.6rem .8rem; border-radius:10px; background:rgba(201,162,78,.08); font-size:.9rem}
   .mksum b{color:var(--ivory)} .mksum b.neg{color:var(--warn)} .mksum b.pos{color:var(--ok)}
   .mkform .acts{display:flex; gap:.5rem; flex-wrap:wrap}
@@ -440,12 +443,33 @@
   .mkstaff td{padding:.35rem .4rem}
   .mkstaff input{padding:.4rem .5rem}
   .mkstaff th:nth-child(1), .mkstaff td:nth-child(1){width:2rem; text-align:center}
-  .mkstaff th:nth-child(4), .mkstaff td:nth-child(4){width:2rem}
+  .mkstaff th:last-child, .mkstaff td:last-child{width:2rem}
   .mkstaff td:nth-child(3) input{max-width:8rem}
+  .mkform:not(.multi) .mkw-daycol{display:none}
+  .mkstaff .mkw-daycol select{padding:.4rem .4rem; min-width:7.5rem}
+  /* expenses per day of a multi-day market (2026-12-19) */
+  .mkdays table{min-width:0}
+  .mkdays tbody tr{cursor:default}
+  .mkdays th, .mkdays td{padding:.35rem .4rem; text-align:center}
+  .mkdays th:first-child, .mkdays td:first-child{text-align:start; white-space:nowrap}
+  .mkdays th small{display:block; font-weight:500; font-size:.72rem}
+  .mkdays input{padding:.4rem .4rem; min-width:4.5rem; max-width:7.5rem; text-align:center}
+  .mkdays .mkd-all{background:rgba(201,162,78,.05)}
+  .mkdays .mkd-crew td{color:var(--muted)}
+  .mkdays .mkd-sub td{font-weight:700; color:var(--ivory); border-bottom:2px solid var(--line)}
+  .mkdays tfoot .neg{color:var(--warn)} .mkdays tfoot .pos{color:var(--ok)}
   /* phone: the list keeps name, date, sales, net; the form takes the full width and the
      product lines keep only what is typed (the per-line totals live in the summary) */
   @media (max-width:720px){
-    #mktbox>table{table-layout:fixed}
+    #mktbox>table{table-layout:fixed; width:100%; min-width:0}
+    /* the form stays inside the screen; a wide table (days, products) scrolls in its own box */
+    .mkform, .mkform>*{min-width:0}
+    .mkdays input{min-width:3.4rem; padding:.4rem .2rem}
+    .mkdays th, .mkdays td{padding:.3rem .2rem}
+    .mkdays th:first-child, .mkdays td:first-child{white-space:normal; font-size:.8rem; min-width:4.5rem}
+    .mkstaff table{table-layout:fixed}
+    .mkstaff th:nth-child(4), .mkstaff td:nth-child(4){width:32%}
+    .mkstaff .mkw-daycol select{min-width:0; padding:.4rem .25rem; font-size:.82rem}
     #mktbox>table>thead th:nth-child(3), #mktbox>table>thead th:nth-child(4), #mktbox>table>thead th:nth-child(5), #mktbox>table>thead th:nth-child(7),
     #mktbox tr.mrow>td:nth-child(3), #mktbox tr.mrow>td:nth-child(4), #mktbox tr.mrow>td:nth-child(5), #mktbox tr.mrow>td:nth-child(7),
     #mktbox>table>tfoot td:nth-child(3), #mktbox>table>tfoot td:nth-child(4), #mktbox>table>tfoot td:nth-child(5), #mktbox>table>tfoot td:nth-child(7){display:none}
@@ -456,13 +480,18 @@
     #mktbox tr.mkedit>td{padding:.4rem}
     .mkform .editgrid{grid-template-columns:1fr 1fr; padding:.6rem}
     .mkitems table{min-width:0; table-layout:fixed}
-    .mkitems th:nth-child(5), .mkitems th:nth-child(6), .mkitems td:nth-child(5), .mkitems td:nth-child(6){display:none}
+    .mkitems .mki-rev, .mkitems .mki-pro, .mkitems .mki-tq{display:none}
     .mkitems th:nth-child(1), .mkitems td:nth-child(1){width:34%}
-    .mkitems th:nth-child(7), .mkitems td:nth-child(7){width:1.8rem}
+    .mkitems th.mki-x, .mkitems td.mki-x{width:1.8rem}
     .mkitems th{white-space:normal; font-size:.72rem; padding:.35rem .3rem}
     .mkitems td{padding:.3rem .2rem}
     .mkitems input{padding:.4rem .35rem}
-    .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems td:nth-child(4) input{max-width:none}
+    .mkitems td:nth-child(2) input, .mkitems td:nth-child(3) input, .mkitems .mki-q input{max-width:none}
+    /* a market over several days: the product table keeps its columns and scrolls in its box */
+    .mkform.multi .mkitems table{table-layout:auto}
+    .mkform.multi .mkitems th:nth-child(1), .mkform.multi .mkitems td:nth-child(1){width:auto}
+    .mkform.multi .mkitems td:nth-child(1) input{min-width:6.5rem}
+    .mkform.multi .mkitems td:nth-child(2) input, .mkform.multi .mkitems td:nth-child(3) input, .mkform.multi .mkitems .mki-q input{min-width:3.4rem}
   }
   #veil{position:fixed; inset:0; display:none; place-items:center; background:var(--bg); z-index:60; text-align:center; padding:2rem}
   @media (max-width:640px){ .drawer .body{grid-template-columns:1fr} .filters .search{max-width:none; flex:1} }
@@ -1268,6 +1297,40 @@ function renderFinance() {
       </tr>`).join('')}</tbody>
     </table>
     <div class="secnote">افتح الحجز ← «الإيصالات الرسمية»: أصدر إيصالاً أو علّمها «بلا إيصال» فتختفي من هنا</div></div>`) : ''}
+    ${RCPT && RCPT.issued && RCPT.issued.length ? (() => {
+      const yr = String(new Date().getFullYear());
+      const yrSum = sumCol(RCPT.issued.filter((d) => String(d.issued_at || '').startsWith(yr)), 'amount');
+      return sec('fin_rcpt_done', '🧾 إيصالات صدرت',
+        `${RCPT.issued.length} إيصال · المجموع <b class="pos">${money(RCPT.issued_total)}</b>${
+          yrSum !== RCPT.issued_total ? ` · سنة ${yr} <b>${money(yrSum)}</b>` : ''}`,
+        `<div class="tablebox" id="finrcptdone"><table>
+        <thead><tr><th>رقم الإيصال</th><th>تاريخ الإصدار</th><th>الرقم</th><th>العميل</th><th>المناسبة</th><th>المبلغ</th></tr></thead>
+        <tbody>${RCPT.issued.map((d) => {
+          const link = d.doc_url ? `<a class="rchip ok" href="${esc(d.doc_url)}" target="_blank" rel="noopener" title="فتح الإيصال PDF">🧾 ${esc(d.doc_number)}</a>` : `🧾 ${esc(d.doc_number)}`;
+          // Made by hand inside Invoice4U: no booking is linked, so the row doesn't open one.
+          if (d.source === 'hand') return `<tr>
+          <td>${link}</td>
+          <td class="num">${dmy(d.issued_at)}</td>
+          <td><span class="rchip" title="صُنع يدوياً داخل Invoice4U — غير مربوط بحجز">✍ يدوي</span></td>
+          <td><b>${esc(d.name || '—')}</b></td>
+          <td class="muted">صُنع في Invoice4U${d.doc_type === '2' ? ' · קבלה' : ''}${d.status && d.status !== 'פתוחה' ? ' · ' + esc(d.status) : ''}</td>
+          <td class="num pos">${money(d.amount)}</td>
+        </tr>`;
+          return `<tr data-open="${d.booking_id}" style="cursor:pointer">
+          <td>${link}</td>
+          <td class="num">${dmy(d.issued_at)}</td>
+          <td class="num muted">${esc(d.booking_no || '#' + d.booking_id)}</td>
+          <td><b>${esc(fullName(d))}</b></td>
+          <td>${esc(d.occasion || '—')}${d.city ? ' · ' + esc(d.city) : ''}<div class="muted" style="font-size:.72rem">${dmy(d.event_date)}</div></td>
+          <td class="num pos">${money(d.amount)}${d.n > 1 ? `<div class="muted" style="font-size:.72rem">${d.n} دفعات</div>` : ''}</td>
+        </tr>`; }).join('')}</tbody>
+        <tfoot><tr><td colspan="5">المجموع (${RCPT.issued.length})</td>
+          <td class="num pos">${money(RCPT.issued_total)}</td></tr></tfoot>
+      </table>
+      <div class="secnote">كل الإيصالات في حساب Invoice4U: ما صدر من المكتب (مربوط بالحجز) و«✍ يدوي» = ما صُنع داخل Invoice4U نفسه${
+        RCPT.hand_n ? ` (${RCPT.hand_n} · ${money(RCPT.hand_total)})` : ''}${
+        RCPT.hand_error ? ` · <span class="neg">⚠ تعذّر الوصول إلى Invoice4U الآن — اليدوية غير معروضة</span>` : ''}</div></div>`);
+    })() : ''}
     ${PAY ? sec('fin_pay', '💳 سجل المدفوعات',
       `${PAY.kpi.n} دفعة · إجمالي مسجّل <b class="pos">${money(PAY.kpi.total)}</b> · هذا الشهر <b>${money(PAY.kpi.month_now)}</b>${
         PAY.kpi.tips ? ` · 🎁 إكرامية <b>${money(PAY.kpi.tips)}</b>` : ''}${
@@ -1369,6 +1432,10 @@ function renderFinance() {
   // متأخرات rows open the booking's drawer — the دفعة is recorded there.
   $$('#finod tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
   $$('#finrcpt tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
+  $$('#finrcptdone tr[data-open]', box).forEach((r) => r.onclick = (ev) => {
+    if (ev.target.closest('a')) return;  // the 🧾 link opens the PDF, not the booking
+    openDrawerById(Number(r.dataset.open));
+  });
   // الأشهر year chips scope the monthly table.
   $$('.chip[data-fmy]', box).forEach((c) => c.onclick = () => { finMonthYear = c.dataset.fmy; renderFinance(); });
   // Ledger filters: search debounced, the selects immediate — only the rows re-render.
@@ -1420,9 +1487,29 @@ function renderInventory() {
 let MKT = null;
 let mktOpen = null;   // id of the market whose form is open, 'new' for a new one, null = none
 const MKT_F = [['name','اسم السوق / المعرض'],['start_date','من تاريخ','date'],['end_date','إلى تاريخ','date'],
-  ['city','المدينة'],['venue','المكان'],['rent','الإيجار','number'],['transport','المواصلات','number'],
-  ['other','تشغيل AI (السيرفرات)','number'],['misc_cost','مصاريف أخرى','number'],['notes','ملاحظات']];
+  ['city','المدينة'],['venue','المكان'],['notes','ملاحظات']];
+// What a market (or one day of it) costs besides workers and products.
+const MKT_COST = [['rent','الإيجار'],['transport','المواصلات'],['other','تشغيل AI (السيرفرات)'],['misc_cost','مصاريف أخرى']];
 const MKT_ERR = { 'missing-name': 'اكتب اسم السوق', 'item-name': 'كل سطر فيه أرقام يحتاج اسم المنتج' };
+const MKT_WD = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const mktIso = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+const mktDayLabel = (iso) => `${MKT_WD[new Date(iso + 'T12:00:00Z').getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+// Expenses per day (2026-12-19, owner: "add the expenses for each day alone and then we get
+// also the total"): a market that runs more than one day gets one column per day, next to
+// «للمعرض كله» (the market's own fields — rent paid once, or what was entered before) and the
+// total. The columns are every day from start to end, plus any day that already holds a cost
+// or a worker, so nothing entered is ever hidden.
+function mktCols(start, end, used) {
+  const out = new Set(used);
+  if (mktIso(start) && mktIso(end) && end > start) {
+    let t = Date.parse(start + 'T00:00:00Z');
+    const e = Date.parse(end + 'T00:00:00Z');
+    for (let n = 0; t <= e && n < 31; n++, t += 864e5) out.add(new Date(t).toISOString().slice(0, 10));
+  }
+  return [...out].filter(mktIso).sort();
+}
+const mktDayOpts = (cols, v) => `<option value="">للمعرض كله</option>`
+  + cols.map((d) => `<option value="${d}"${d === v ? ' selected' : ''}>${mktDayLabel(d)}</option>`).join('');
 
 const mktDates = (m) => !m.start_date ? '—'
   : m.end_date && m.end_date !== m.start_date ? `${dmy(m.start_date)} – ${dmy(m.end_date)}` : dmy(m.start_date);
@@ -1434,52 +1521,134 @@ const mktFail = (e) => { if (e.message !== 'unauthorized') toast(MKT_ERR[e.messa
 
 async function loadMarkets() { MKT = await api('/office/api/markets'); renderMarkets(); }
 
-function mktItemRow(it = {}) {
+// Product lines (2026-12-19, owner: "what about the products costs and earnings and selling …
+// why we don't have it per day?"): a product is one row — name, cost of one piece, sale price —
+// with one «كم بعت» box per day of the market. It is stored as one line per product per day
+// (market_items.day); a quantity with no day (one-day markets, or entered before days existed)
+// sits in «بدون يوم». `q` maps a day ('' = no day) to the quantity sold that day.
+function mktItemRow(it = {}, qcols = [''], multi = false) {
+  const q = it.q || {};
   return `<tr class="mkit">
     <td><input data-i="product" value="${esc(it.product ?? '')}" placeholder="مثلاً: صورة مطبوعة"></td>
     <td><input data-i="unit_cost" type="number" step="any" inputmode="decimal" value="${esc(it.unit_cost ?? '')}"></td>
     <td><input data-i="price" type="number" step="any" inputmode="decimal" value="${esc(it.price ?? '')}"></td>
-    <td><input data-i="qty" type="number" step="any" inputmode="numeric" value="${esc(it.qty ?? '')}"></td>
-    <td class="num mkit-rev">—</td>
-    <td class="num mkit-pro">—</td>
-    <td><button type="button" class="paydel mkit-del" title="احذف هذا المنتج">✕</button></td>
+    ${qcols.map((d) => `<td class="mki-q"><input data-q="${d}" type="number" step="any" inputmode="numeric" value="${esc(q[d] ?? '')}"></td>`).join('')}
+    ${multi ? '<td class="num mki-tq">—</td>' : ''}
+    <td class="num mki-rev">—</td>
+    <td class="num mki-pro">—</td>
+    <td class="mki-x"><button type="button" class="paydel mkit-del" title="احذف هذا المنتج">✕</button></td>
   </tr>`;
 }
 
-function mktWorkerRow(w = {}) {
+// Saved lines → one row per product (same name, cost and price), its quantities by day.
+function mktGroupItems(items) {
+  const rows = [], by = new Map();
+  for (const it of items || []) {
+    const key = [it.product, it.unit_cost ?? '', it.price ?? ''].join('\u0001');
+    let r = by.get(key);
+    if (!r) { r = { product: it.product, unit_cost: it.unit_cost, price: it.price, q: {} }; by.set(key, r); rows.push(r); }
+    if (it.qty != null) { const d = it.day || ''; r.q[d] = r.q[d] != null && r.q[d] !== '' ? mktR2(Number(r.q[d]) + Number(it.qty)) : it.qty; }
+  }
+  return rows;
+}
+const mktFilled = (v) => v !== '' && v != null;
+
+function mktItemsHtml(rows, cols) {
+  const multi = cols.length > 0;
+  const noDay = !multi || rows.some((r) => mktFilled(r.q && r.q['']));
+  const qcols = [...cols, ...(noDay ? [''] : [])];
+  const qh = qcols.map((d) => `<th class="mki-q" data-q="${d}">${!multi ? 'كم بعت'
+    : d ? `${mktDayLabel(d)}<small class="muted">كم بعت</small>` : 'بدون يوم<small class="muted">كم بعت</small>'}</th>`).join('');
+  return `<table>
+      <thead><tr><th>المنتج</th><th>تكلفة القطعة</th><th>سعر البيع</th>${qh}${multi ? '<th class="mki-tq">كل القطع</th>' : ''}<th class="mki-rev">المبيعات</th><th class="mki-pro">الربح</th><th class="mki-x"></th></tr></thead>
+      <tbody>${[...rows, {}].map((r) => mktItemRow(r, qcols, multi)).join('')}</tbody>
+    </table>`;
+}
+function mktItemsState(form) {
+  return $$('tr.mkit', form).map((tr) => ({
+    product: $('[data-i="product"]', tr).value, unit_cost: $('[data-i="unit_cost"]', tr).value, price: $('[data-i="price"]', tr).value,
+    q: Object.fromEntries($$('[data-q]', tr).map((i) => [i.dataset.q, i.value])),
+  })).filter((r) => r.product.trim() || r.unit_cost !== '' || r.price !== '' || Object.values(r.q).some(mktFilled));
+}
+
+function mktWorkerRow(w = {}, cols = []) {
   return `<tr class="mkw">
     <td class="num muted mkw-n"></td>
     <td><input data-w="name" value="${esc(w.name ?? '')}" placeholder="الاسم (اختياري)"></td>
     <td><input data-w="amount" type="number" step="any" inputmode="decimal" value="${esc(w.amount ?? '')}"></td>
+    <td class="mkw-daycol"><select data-w="day">${mktDayOpts(cols, w.day || '')}</select></td>
     <td><button type="button" class="paydel mkw-del" title="احذف هذا العامل">✕</button></td>
   </tr>`;
 }
 
+const mktNumIn = (attrs, v) => `<input ${attrs} type="number" step="any" inputmode="decimal" value="${esc(v ?? '')}">`;
+
+// The account of the market: the four plain cost fields for a one-day market; for a longer
+// one, a table with a column per day — that day's costs (typed), its workers, then what the
+// day sold, what those products cost and the day's net profit (all from the lines above).
+function mktExpHtml(cols, whole, byDay, start, end) {
+  if (!cols.length) return `<div class="mkh">🧾 المصاريف</div><div class="editgrid mkcosts">${MKT_COST.map(([k, l]) =>
+    `<div class="field"><label>${l}</label>${mktNumIn(`data-k="${k}"`, whole[k])}</div>`).join('')}</div>`;
+  const out = (d) => (mktIso(start) && d < start) || (mktIso(end) && d > end) || (!mktIso(end) && mktIso(start) && d !== start);
+  const head = cols.map((d) => `<th>${mktDayLabel(d)}${out(d) ? '<small class="muted">خارج التواريخ</small>' : ''}</th>`).join('');
+  const calc = (attr, label, cls = '') => `<tr class="${cls}"><td>${label}</td>${cols.map((d) => `<td class="num" ${attr}="${d}">—</td>`).join('')}
+      <td class="num mkd-all" ${attr}="">—</td><td class="num" ${attr}="*">—</td></tr>`;
+  const rows = MKT_COST.map(([k, l]) => `<tr><td>${l}</td>
+      ${cols.map((d) => `<td>${mktNumIn(`data-dk="${k}" data-day="${d}"`, (byDay[d] || {})[k])}</td>`).join('')}
+      <td class="mkd-all">${mktNumIn(`data-k="${k}"`, whole[k])}</td>
+      <td class="num mkd-rt" data-k="${k}">—</td></tr>`).join('');
+  return `<div class="mkh">🧾 حساب كل يوم <span class="muted">— اكتب مصاريف كل يوم؛ المبيعات والربح تُحسب من المنتجات والعمال. «للمعرض كله» لما يُدفع مرة واحدة</span></div>
+    <div class="tablebox mkdays"><table>
+      <thead><tr><th></th>${head}<th>للمعرض كله</th><th>المجموع</th></tr></thead>
+      <tbody>${rows}
+        ${calc('data-crew', '👷 العمال', 'mkd-crew')}
+        ${calc('data-ct', 'مصاريف اليوم', 'mkd-sub')}
+        ${calc('data-sold', '📦 قطع مباعة', 'mkd-crew')}
+        ${calc('data-sales', 'المبيعات')}
+        ${calc('data-goods', 'تكلفة المنتجات')}</tbody>
+      <tfoot>${calc('data-net', 'صافي ربح اليوم').replace('<tr class="">', '<tr>')}</tfoot>
+    </table></div>`;
+}
+
+// What the costs block holds right now (or, before the form exists, what the market holds).
+function mktExpState(form) {
+  const whole = {}, byDay = {};
+  $$('.mkexp [data-k]', form).forEach((i) => { whole[i.dataset.k] = i.value; });
+  $$('.mkexp [data-dk]', form).forEach((i) => { (byDay[i.dataset.day] ||= {})[i.dataset.dk] = i.value; });
+  return { whole, byDay };
+}
+// Days that hold something — a cost, a worker or a sale — always keep their column.
+const mktUsedDays = (byDay, workerDays, itemRows) => [
+  ...Object.keys(byDay).filter((d) => Object.values(byDay[d]).some(mktFilled)),
+  ...workerDays.filter(Boolean),
+  ...itemRows.flatMap((r) => Object.keys(r.q || {}).filter((d) => d && mktFilled(r.q[d])))];
+
 function mktFormHtml(m) {
   const fields = MKT_F.map(([k, l, kind]) => {
     const v = m && m[k] != null ? m[k] : '';
-    const type = kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text';
-    const extra = kind === 'number' ? ' step="any" inputmode="decimal"' : '';
-    return `<div class="field${k === 'notes' ? ' mkwide' : ''}"><label>${l}</label><input data-k="${k}" type="${type}"${extra} value="${esc(v)}"></div>`;
+    const type = kind === 'date' ? 'date' : 'text';
+    return `<div class="field${k === 'notes' ? ' mkwide' : ''}"><label>${l}</label><input data-k="${k}" type="${type}" value="${esc(v)}"></div>`;
   }).join('');
-  const lines = (m && m.items ? m.items : []).map(mktItemRow).join('') + mktItemRow();
-  const crew = (m && m.staff && m.staff.length ? m.staff : [{}]).map(mktWorkerRow).join('');
-  return `<div class="mkform">
+  const whole = Object.fromEntries(MKT_COST.map(([k]) => [k, m ? m[k] : null]));
+  const byDay = Object.fromEntries((m && m.days ? m.days : []).map((d) => [d.day, d]));
+  const staff = m && m.staff && m.staff.length ? m.staff : [{}];
+  const items = mktGroupItems(m && m.items);
+  const cols = mktCols(m && m.start_date, m && m.end_date, mktUsedDays(byDay, staff.map((w) => w.day), items));
+  const crew = staff.map((w) => mktWorkerRow(w, cols)).join('');
+  return `<div class="mkform${cols.length ? ' multi' : ''}">
     <div class="editgrid mkfields">${fields}</div>
+    <div class="mkh">📦 المنتجات <span class="muted mki-hint">${cols.length ? '— سطر لكل منتج، وكم بعت منه في كل يوم' : ''}</span></div>
+    <div class="tablebox mkitems">${mktItemsHtml(items, cols)}
+    <div class="addrow"><button type="button" class="btn btn--ghost btn--sm mkit-add">+ منتج</button>
+      <span class="muted" style="font-size:.8rem">تكلفة القطعة = كم تكلّفك القطعة الواحدة (ورق، طباعة، إطار…)</span></div></div>
     <div class="mkh">👷 العمال <span class="muted mkw-sum"></span></div>
     <div class="tablebox mkstaff"><table>
-      <thead><tr><th>#</th><th>العامل</th><th>كم أخذ</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>العامل</th><th>كم أخذ</th><th class="mkw-daycol">اليوم</th><th></th></tr></thead>
       <tbody>${crew}</tbody>
     </table>
     <div class="addrow"><button type="button" class="btn btn--ghost btn--sm mkw-add">+ عامل</button>
       <span class="muted" style="font-size:.8rem">سطر لكل عامل، وكل واحد بأجره</span></div></div>
-    <div class="mkh">📦 المنتجات</div>
-    <div class="tablebox mkitems"><table>
-      <thead><tr><th>المنتج</th><th>تكلفة القطعة</th><th>سعر البيع</th><th>كم بعت</th><th>المبيعات</th><th>الربح</th><th></th></tr></thead>
-      <tbody>${lines}</tbody>
-    </table>
-    <div class="addrow"><button type="button" class="btn btn--ghost btn--sm mkit-add">+ منتج</button>
-      <span class="muted" style="font-size:.8rem">تكلفة القطعة = كم تكلّفك القطعة الواحدة (ورق، طباعة، إطار…)</span></div></div>
+    <div class="mkexp">${mktExpHtml(cols, whole, byDay, m && m.start_date, m && m.end_date)}</div>
     <div class="mksum"></div>
     <div class="acts">
       <button type="button" class="btn btn--sm mk-save">${m ? 'حفظ' : 'إضافة السوق'}</button>
@@ -1490,25 +1659,70 @@ function mktFormHtml(m) {
 }
 
 function mktRecalc(form) {
+  // products: per line, and per day ('' = no day)
   let sold = 0, rev = 0, goods = 0;
+  const soldBy = {}, salesBy = {}, goodsBy = {};
+  const add = (o, d, v) => { o[d] = (o[d] || 0) + v; };
   $$('tr.mkit', form).forEach((tr) => {
     const g = (k) => Number($(`[data-i="${k}"]`, tr).value) || 0;
-    const q = g('qty'), lr = q * g('price'), lc = q * g('unit_cost');
-    const has = $('[data-i="qty"]', tr).value !== '';
-    $('.mkit-rev', tr).innerHTML = has ? money(mktR2(lr)) : '—';
-    $('.mkit-pro', tr).innerHTML = has ? `<span class="${mktCls(lr - lc)}">${mktMoney(mktR2(lr - lc))}</span>` : '—';
-    sold += q; rev += lr; goods += lc;
+    const price = g('price'), cost = g('unit_cost');
+    let lq = 0, has = false;
+    $$('[data-q]', tr).forEach((i) => {
+      if (i.value === '') return;
+      has = true;
+      const q = Number(i.value) || 0, d = i.dataset.q;
+      lq += q;
+      add(soldBy, d, q); add(salesBy, d, q * price); add(goodsBy, d, q * cost);
+    });
+    const lr = lq * price, lc = lq * cost;
+    const tq = $('.mki-tq', tr);
+    if (tq) tq.textContent = has ? mktR2(lq) : '—';
+    $('.mki-rev', tr).innerHTML = has ? money(mktR2(lr)) : '—';
+    $('.mki-pro', tr).innerHTML = has ? `<span class="${mktCls(lr - lc)}">${mktMoney(mktR2(lr - lc))}</span>` : '—';
+    sold += lq; rev += lr; goods += lc;
   });
+  // workers, per day ('' = whole event)
   let crewN = 0, crew = 0;
+  const crewBy = {};
   $$('tr.mkw', form).forEach((tr) => {
     const name = $('[data-w="name"]', tr).value.trim(), amt = $('[data-w="amount"]', tr).value;
     const counted = !!(name || amt !== '');
-    if (counted) { crewN++; crew += Number(amt) || 0; }
+    if (counted) {
+      crewN++; crew += Number(amt) || 0;
+      add(crewBy, $('[data-w="day"]', tr).value, Number(amt) || 0);
+    }
     $('.mkw-n', tr).textContent = counted ? crewN : '';
   });
   $('.mkw-sum', form).textContent = crewN ? `— ${crewN} ${crewN === 1 ? 'عامل' : 'عمال'} · ${money(mktR2(crew))}` : '';
-  const f = (k) => Number($(`.mkfields [data-k="${k}"]`, form).value) || 0;
-  const rest = f('rent') + f('transport') + f('other') + f('misc_cost');
+  // costs: «للمعرض كله» (data-k) + every day (data-dk)
+  let rest = 0;
+  const costBy = {};
+  $$('.mkexp [data-k]', form).forEach((i) => { const v = Number(i.value) || 0; rest += v; add(costBy, '', v); });
+  $$('.mkexp [data-dk]', form).forEach((i) => { const v = Number(i.value) || 0; rest += v; add(costBy, i.dataset.day, v); });
+  if ($('.mkdays', form)) {
+    const put = (attr, fn, fmt = (t) => money(mktR2(t))) => $$(`[${attr}]`, form).forEach((td) => {
+      const d = td.getAttribute(attr), t = fn(d);
+      td.innerHTML = t ? fmt(t) : '—';
+    });
+    const all = (o, d, total) => (d === '*' ? total : o[d] || 0);
+    $$('.mkd-rt', form).forEach((td) => {
+      const k = td.dataset.k;
+      const t = [$(`.mkexp [data-k="${k}"]`, form), ...$$(`.mkexp [data-dk="${k}"]`, form)].reduce((a, i) => a + (Number(i.value) || 0), 0);
+      td.innerHTML = t ? money(mktR2(t)) : '—';
+    });
+    put('data-crew', (d) => all(crewBy, d, crew));
+    put('data-ct', (d) => (d === '*' ? rest + crew : (costBy[d] || 0) + (crewBy[d] || 0)));
+    put('data-sold', (d) => all(soldBy, d, sold), (t) => mktR2(t));
+    put('data-sales', (d) => all(salesBy, d, rev));
+    put('data-goods', (d) => all(goodsBy, d, goods));
+    $$('[data-net]', form).forEach((td) => {
+      const d = td.dataset.net;
+      const n = d === '*' ? rev - goods - crew - rest
+        : (salesBy[d] || 0) - (goodsBy[d] || 0) - (crewBy[d] || 0) - (costBy[d] || 0);
+      const any = d === '*' || [salesBy, goodsBy, crewBy, costBy].some((o) => o[d]);
+      td.innerHTML = any ? `<span class="${mktCls(n)}">${mktMoney(mktR2(n))}</span>` : '—';
+    });
+  }
   const net = mktR2(rev - goods - crew - rest);
   $('.mksum', form).innerHTML = `
     <span>المبيعات <b>${money(mktR2(rev))}</b> <small class="muted">(${mktR2(sold)} قطعة)</small></span>
@@ -1520,32 +1734,56 @@ function mktRecalc(form) {
 
 function mktCollect(form) {
   const o = {};
-  $$('.mkfields input[data-k]', form).forEach((i) => { o[i.dataset.k] = i.value; });
-  o.items = $$('tr.mkit', form).map((tr) =>
-    Object.fromEntries($$('input[data-i]', tr).map((i) => [i.dataset.i, i.value])));
+  $$('input[data-k]', form).forEach((i) => { o[i.dataset.k] = i.value; });
+  const { byDay } = mktExpState(form);
+  o.days = Object.keys(byDay).map((day) => ({ day, ...byDay[day] }));
+  // one line per product per day it sold on; a product with no quantity yet is kept as one line
+  o.items = mktItemsState(form).flatMap((r) => {
+    const base = { product: r.product, unit_cost: r.unit_cost, price: r.price };
+    const sold = Object.entries(r.q).filter(([, v]) => mktFilled(v));
+    return sold.length ? sold.map(([day, qty]) => ({ ...base, qty, day })) : [{ ...base, qty: '', day: '' }];
+  });
   o.staff = $$('tr.mkw', form).map((tr) =>
-    Object.fromEntries($$('input[data-w]', tr).map((i) => [i.dataset.w, i.value])));
+    Object.fromEntries($$('[data-w]', tr).map((i) => [i.dataset.w, i.value])));
   return o;
 }
 
 function wireMktForm(form, m) {
-  const tbody = $('.mkitems tbody', form);
   const crewBody = $('.mkstaff tbody', form);
-  form.addEventListener('input', () => mktRecalc(form));
+  const start = () => $('[data-k="start_date"]', form).value, end = () => $('[data-k="end_date"]', form).value;
+  const cols = () => mktCols(start(), end(), mktUsedDays(mktExpState(form).byDay,
+    $$('[data-w="day"]', form).map((s) => s.value), mktItemsState(form)));
+  // the dates changed: rebuild everything that has a column per day, keeping what is typed
+  const refreshDays = () => {
+    const st = mktExpState(form), items = mktItemsState(form), c = cols();
+    $('.mkexp', form).innerHTML = mktExpHtml(c, st.whole, st.byDay, start(), end());
+    $('.mkitems table', form).outerHTML = mktItemsHtml(items, c);
+    $('.mki-hint', form).textContent = c.length ? '— سطر لكل منتج، وكم بعت منه في كل يوم' : '';
+    $$('[data-w="day"]', form).forEach((sel) => { const v = sel.value; sel.innerHTML = mktDayOpts(c, v); });
+    form.classList.toggle('multi', c.length > 0);
+  };
+  const newItemRow = () => mktItemRow({}, $$('.mkitems thead th.mki-q', form).map((th) => th.dataset.q), form.classList.contains('multi'));
+  form.addEventListener('input', (e) => {
+    if (e.target.matches('[data-k="start_date"], [data-k="end_date"]')) refreshDays();
+    mktRecalc(form);
+  });
+  form.addEventListener('change', (e) => { if (e.target.matches('[data-w="day"]')) mktRecalc(form); });
   form.addEventListener('click', (e) => {
+    const tbody = $('.mkitems tbody', form);
     if (e.target.closest('.mkit-del')) {
       e.target.closest('tr.mkit').remove();
-      if (!$('tr.mkit', form)) tbody.insertAdjacentHTML('beforeend', mktItemRow());
+      if (!$('tr.mkit', form)) tbody.insertAdjacentHTML('beforeend', newItemRow());
       mktRecalc(form);
     } else if (e.target.closest('.mkit-add')) {
-      tbody.insertAdjacentHTML('beforeend', mktItemRow());
+      tbody.insertAdjacentHTML('beforeend', newItemRow());
       $('tr.mkit:last-child [data-i="product"]', tbody).focus();
     } else if (e.target.closest('.mkw-del')) {
       e.target.closest('tr.mkw').remove();
-      if (!$('tr.mkw', form)) crewBody.insertAdjacentHTML('beforeend', mktWorkerRow());
+      if (!$('tr.mkw', form)) crewBody.insertAdjacentHTML('beforeend', mktWorkerRow({}, cols()));
       mktRecalc(form);
     } else if (e.target.closest('.mkw-add')) {
-      crewBody.insertAdjacentHTML('beforeend', mktWorkerRow());
+      const prev = $('tr.mkw:last-child [data-w="day"]', crewBody);
+      crewBody.insertAdjacentHTML('beforeend', mktWorkerRow({ day: prev ? prev.value : '' }, cols()));
       $('tr.mkw:last-child [data-w="name"]', crewBody).focus();
     }
   });

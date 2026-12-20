@@ -92,9 +92,10 @@ export function buildDocument(payments, opts) {
   return { doc, total }
 }
 
-async function call(env, path, body) {
+async function call(env, path, body, signal) {
   const res = await fetch(`${base(env)}/${path}`, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...body, token: env.INVOICE4U_API_KEY }),
   })
@@ -122,6 +123,32 @@ export async function findExisting(env, apiIdentifier) {
   const d = await call(env, 'GetDocumentByApiIdentifier', { apiIdentifier, docType: DOC_TYPE })
   if (!d || !d.DocumentNumber) return null
   return summary(d)
+}
+
+// Every receipt in the account (2026-12-20) — the office-issued ones AND those the owner
+// made by hand inside Invoice4U — so the office can show all of them. Read-only search
+// (GetDocuments, one call per type: it ignores a combined type list). Receipt types:
+// 3 = invoice-receipt (the usual), 2 = receipt (30001, the school). Proformas (5) are
+// not money received and are left out. Throws on any failure; the caller degrades.
+export const RECEIPT_TYPES = [3, 2]
+const wcfMs = (s) => Number(/\/Date\((-?\d+)/.exec(String(s || ''))?.[1])
+const israelDay = (ms) => Number.isFinite(ms)
+  ? new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) : null
+export async function listDocuments(env) {
+  const out = []
+  for (const type of RECEIPT_TYPES) {
+    const d = await call(env, 'GetDocuments', {
+      dr: { DocumentType: type, From: '/Date(1577836800000)/', To: `/Date(${Date.now() + 864e5})/` },
+    }, AbortSignal.timeout(8000))   // a slow Invoice4U must not hang the Finance tab
+    if (!d) throw new Error('empty-response')
+    if (Array.isArray(d.Errors) && d.Errors.length) throw new Error(errText(d.Errors))
+    for (const x of d.Response || []) {
+      if (!x.DocumentNumber) continue
+      out.push({ ...summary(x), type, date: israelDay(wcfMs(x.IssueDate)),
+        client: x.ClientName || '', status: x.Status || '' })
+    }
+  }
+  return out
 }
 
 // → { ok: true, doc } | { ok: false, error }
