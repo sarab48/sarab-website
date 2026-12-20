@@ -189,6 +189,7 @@ try {
     && aw.hand_n === 2 && aw.hand_total === 3000 && aw.hand_error === null
     && aw.issued.filter((x) => x.doc_number === '70004').length === 1
     && aw.issued.filter((x) => x.doc_number === '70005').length === 1
+    && aw.issued.filter((x) => x.source === 'office').every((x) => !x.by_hand)
   await setMode('list-down')
   const down = await get('/office/api/receipts')
   await setMode('ok')

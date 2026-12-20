@@ -1340,7 +1340,7 @@ function renderFinance() {
           <td class="num pos">${money(d.amount)}</td>
         </tr>`;
           return `<tr data-open="${d.booking_id}" style="cursor:pointer">
-          <td>${link}</td>
+          <td>${link}${d.by_hand ? ' <span class="muted" title="صُنع يدوياً داخل Invoice4U ورُبط بالدفعة">✍</span>' : ''}</td>
           <td class="num">${dmy(d.issued_at)}</td>
           <td class="num muted">${esc(d.booking_no || '#' + d.booking_id)}</td>
           <td><b>${esc(fullName(d))}</b></td>

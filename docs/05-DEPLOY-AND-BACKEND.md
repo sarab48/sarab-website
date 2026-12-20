@@ -1518,3 +1518,19 @@ location").**
   (+ "of N · total" when filtered). Client-side; no API or DB change.
 - Tests: `_vreceipts.mjs` 24 checks (+ uiMethodFilter: Bit alone, then Bit + نقداً, rows
   and footer sum match the API; seeds one cash booking, cleaned up).
+
+### 2026-12-20 — hand-made Invoice4U receipts linked to their payments (live data) + ✍ mark
+
+- Owner asked why receipts done (₪6,200) + waiting (₪95,760) = ₪101,960 > ledger ₪97,060:
+  the payments behind the 4 hand-made receipts (₪4,700) were still «waiting»; plus tips
+  (+400, no receipt) and refunds (−600) are in the ledger but not in the waiting list.
+- Live data (owner OK in-message): `ops/sql/2026-12-20-link-hand-receipts.sql` — payment 52
+  (SARAB-004) → 70001; 93 (SARAB-104) → 70002; 140 + 156 (SARAB-138, Bit 300 + cash 1,100)
+  → 70003; 161 (SARAB-131, cheque) → 30001 (type 2). Only the empty doc_* fields + issued_at
+  (= the receipt's Israel issue date) filled; each UPDATE guarded by id + booking + amount +
+  method + still undocumented. Backup `ops/db-backups/2026-12-20-pre-hand-receipts-link/`
+  (+ `-post-`, new `ops/db-snapshot.sh`): all 18 tables same count, every table except
+  payments identical, only those 5 rows' doc fields changed; ledger Σ 97,060 both;
+  waiting 95,760 → 91,060; receipted in ledger 6,200 (= Invoice4U).
+- Code: `issuedList` returns `by_hand` (no api_identifier); Finance shows ✍ after the
+  receipt number. LIVE deploy `0bd169b3` (rollback `9e9c5216`). Tests `_vreceipts.mjs` 24/24.

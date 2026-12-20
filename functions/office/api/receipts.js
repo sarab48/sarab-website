@@ -96,6 +96,8 @@ async function issuedList(env) {
   const r = await env.DB.prepare(
     `SELECT p.doc_number, MAX(p.doc_type) AS doc_type, MAX(p.doc_url) AS doc_url,
             MIN(p.issued_at) AS issued_at, SUM(p.amount) AS amount, COUNT(*) AS n,
+            -- linked by hand to a receipt made inside Invoice4U (2026-12-20): no identifier
+            MAX(p.api_identifier) IS NULL AS by_hand,
             b.id AS booking_id, b.booking_no, b.name, b.first_name, b.last_name,
             b.event_date, b.occasion, b.city
      FROM payments p JOIN bookings b ON b.id = p.booking_id
