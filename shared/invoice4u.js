@@ -66,7 +66,8 @@ export const round2 = (n) => Math.round(Number(n) * 100) / 100
 /*
   Build the CreateDocument body. Pure — no I/O — so the office can show an exact
   preview before anything is sent.
-  opts: { name, identifier, item, emails: [addr] }
+  opts: { name, identifier, item, emails: [addr], issueDate: 'YYYY-MM-DD' (optional —
+  the document date; Invoice4U decides what it accepts) }
 */
 export function buildDocument(payments, opts) {
   const total = round2(payments.reduce((s, p) => s + Number(p.amount), 0))
@@ -86,6 +87,7 @@ export function buildDocument(payments, opts) {
     })),
   }
   if (opts.identifier) doc.GeneralCustomer.Identifier = opts.identifier
+  if (opts.issueDate) doc.IssueDate = wcfDate(opts.issueDate)
   if (opts.emails && opts.emails.length) {
     doc.AssociatedEmails = opts.emails.map((Mail) => ({ Mail, IsUserMail: false }))
   }

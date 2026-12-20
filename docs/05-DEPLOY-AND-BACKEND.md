@@ -1534,3 +1534,37 @@ location").**
   waiting 95,760 → 91,060; receipted in ledger 6,200 (= Invoice4U).
 - Code: `issuedList` returns `by_hand` (no api_identifier); Finance shows ✍ after the
   receipt number. LIVE deploy `0bd169b3` (rollback `9e9c5216`). Tests `_vreceipts.mjs` 24/24.
+
+### 2026-12-20 — test: a receipt back-dated to the payment day is REFUSED by Invoice4U
+
+- Owner asked to try one real receipt for SARAB-012 (payment 83, ₪300 bank transfer,
+  2026-06-11) with the document date = the payment date. `buildDocument` gained an optional
+  `issueDate` (→ doc.IssueDate). Sent once (ApiIdentifier sarab-pay-83): Invoice4U answered
+  **`3 InvalidDateRange`** — no document made (GetDocumentByApiIdentifier null; account still
+  70001–70004 + 30001). Payment 83 put back exactly as it was (identical to backup
+  `ops/db-backups/2026-12-20-pre-receipt-sarab-012/`). The last type-3 document (70004) is
+  dated 2026-12-01; dates from then to today are expected to pass, earlier ones not.
+- Then (owner: "try 2 Dec"): same payment, IssueDate 2026-12-02 → **accepted: 70005**
+  (₪300, item מקדמה עמדת צילום, payment line bank transfer on 2026-06-11, no tax, no email).
+  Payment 83 marked issued (doc 70005, sarab-pay-83, issued_at set to the document date
+  2026-12-02). Totals after: ledger 97,060 · receipted 6,500 · waiting 90,760 · none
+  pending/failed. So: document date ≥ the last type-3 document's date passes.
+
+### 2026-12-20 — إيصالات جماعية (bulk receipts from the filtered waiting list) — LIVE (deploy `76c74073`, rollback `0bd169b3`)
+
+- Owner: after filtering «بانتظار إيصال» (e.g. bank transfers), make the receipts for all of
+  them at once, with a chosen document date. Nothing is issued by this change itself.
+- `receipts.js`: `action: 'plan'` (read-only, sends nothing) → one document per booking over
+  the given payments' receiptable rows (blocked ones listed with the reason), default printed
+  name = the payment's payer (the Hebrew name from the bank details) else the client, item,
+  total, oldest payment first; `min_date` = the latest type-3 receipt date (ledger + live
+  Invoice4U list) and `today` (Israel). `preview`/`issue` take `issue_date` (YYYY-MM-DD, not
+  future → `future-issue-date`); `markIssued` stores issued_at = that date.
+  `shared/invoice4u.js` `buildDocument` opts.issueDate → doc.IssueDate.
+- Finance: «🧾 إيصالات لكل المعروض (N دفعة · ₪)» under the method chips → review window:
+  one date for the batch (min = last receipt's date, max = today), a row per booking with
+  tick, editable printed name, payments, amount, status. «أصدر N إيصالاً» → confirm → issued
+  one by one through the normal `issue` (claim + ApiIdentifier, no doubles), stops at the
+  first error showing Invoice4U's own text; then the Finance lists reload. No email.
+- Tests: `_vreceipts.mjs` 28 checks (+ bulkPlan, issueDateGuards, uiBulkIssue, uiBulkStops;
+  the stub now refuses a date before its latest document, like Invoice4U).

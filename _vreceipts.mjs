@@ -56,13 +56,19 @@ const stub = createServer(async (req, res) => {
     if (mode === 'quota') return send(200, { d: { Errors: [{ ID: 65, Error: 'NotEnoughDocuments' }], DocumentNumber: 0 } })
     const existing = docs.get(doc.ApiIdentifier)
     if (existing) return send(200, { d: { ...existing, Errors: [{ ID: 134, Error: 'DocumentAlreadyCreated' }] } })
+    const ms = (x) => Number(/\d+/.exec(String(x || ''))?.[0] || 0)
+    if (doc.IssueDate) {
+      const latest = Math.max(0, ...[...HAND, ...docs.values()].filter((d) => d.DocumentType === doc.DocumentType).map((d) => ms(d.IssueDate)))
+      const day = (t) => new Date(t).toISOString().slice(0, 10)
+      if (day(ms(doc.IssueDate)) < day(latest)) return send(200, { d: { Errors: [{ ID: 3, Error: 'InvalidDateRange' }], DocumentNumber: 0 } })
+    }
     const itemSum = doc.Items.reduce((s, i) => s + i.Price * i.Quantity, 0)
     const paySum = doc.Payments.reduce((s, p) => s + p.Amount, 0)
     if (Math.abs(itemSum - paySum) > 0.01) return send(200, { d: { Errors: [{ ID: 56, Error: 'PaymentAmountDoesntMatchItemsAmount' }] } })
     const made = {
       ID: crypto.randomUUID(), DocumentNumber: nextNo++, DocumentType: doc.DocumentType, Total: itemSum,
       TotalTaxAmount: 0, CipherTextOriginal: 'cipher' + nextNo, ApiIdentifier: doc.ApiIdentifier,
-      IssueDate: `/Date(${Date.now()}+0200)/`, ClientName: doc.GeneralCustomer?.Name, Status: 'פתוחה',
+      IssueDate: doc.IssueDate || `/Date(${Date.now()}+0200)/`, ClientName: doc.GeneralCustomer?.Name, Status: 'פתוחה',
       PrintOriginalPDFLink: `https://newview.invoice4u.co.il/Views/PDF.aspx?cipher=c${nextNo}`, Errors: [], _sent: doc,
     }
     docs.set(doc.ApiIdentifier, made)
@@ -196,6 +202,29 @@ try {
   results.handDownDegrades = down.ok && !!down.hand_error && down.hand_n === 0
     && down.issued.some((x) => x.doc_number === '70004') && !down.issued.some((x) => x.source === 'hand')
 
+  // 7d) bulk (2026-12-20): 'plan' groups per booking and sends nothing; issue_date checks.
+  const P1 = await seed({ name: 'جماعي أول', phone: '0590000041', status: 'مؤكد', event_date: '2031-08-01', price: 900 })
+  const P2 = await seed({ name: 'جماعي ثان', phone: '0590000042', status: 'مؤكد', event_date: '2031-08-02', price: 900 })
+  const payer = async (booking_id, amount, kind, method, paid_on, payer) =>
+    (await send('/office/api/payments', { booking_id, amount, kind, method, paid_on, payer })).payments
+  let q1 = await payer(P1.id, 300, 'عربون', 'تحويل بنكي', '2031-03-01', 'דנה בדיקה')
+  q1 = await payer(P1.id, 600, 'دفعة', 'تحويل بنكي', '2031-03-05', 'דנה בדיקה')
+  let q2 = await payer(P2.id, 300, 'عربون', 'تحويل بنكي', '2031-02-01', 'רון בדיקה')
+  q2 = await pay(P2.id, 200, 'دفعة', 'شيك', '2031-02-02')
+  const bulkIds = [...q1, ...q2].map((p) => p.id)
+  const createsBefore = calls.create
+  const pl = await R({ action: 'plan', payment_ids: bulkIds })
+  const g1 = pl.docs.find((d) => d.booking_id === P1.id), g2 = pl.docs.find((d) => d.booking_id === P2.id)
+  results.bulkPlan = pl.ok && pl.docs.length === 2 && calls.create === createsBefore
+    && g1.payment_ids.length === 2 && g1.total === 900 && g1.name === 'דנה בדיקה' && g1.item === 'עמדת צילום'
+    && g2.payment_ids.length === 1 && g2.total === 300 && g2.payments.find((p) => p.method === 'شيك').blocker === 'cheque-manual'
+    && pl.docs[0].booking_id === P2.id                        // oldest payment first
+    && /^\d{4}-\d{2}-\d{2}$/.test(pl.min_date) && pl.today >= pl.min_date
+  const fut = await R({ action: 'issue', payment_ids: g2.payment_ids, name: 'x', issue_date: '2099-01-01' })
+  const early = await R({ action: 'issue', payment_ids: g2.payment_ids, name: 'x', issue_date: '2026-01-01' })
+  results.issueDateGuards = !fut.ok && fut.error === 'future-issue-date' && !early.ok && /InvalidDateRange/.test(early.detail || '')
+  // the refused attempt leaves g2's row 'failed' — the batch below retries it (adopt-or-send).
+
   // 8) UI: the drawer panel renders, preview shows the body.
   browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
@@ -242,6 +271,50 @@ try {
     && twoRows.length > oneRows.length && twoRows.every((m) => m === 'Bit' || m === 'نقداً')
     && Number(twoFoot) === sumOf(['Bit', 'نقداً']) && twoHead.includes('Bit + نقداً')
     && allRows === awNow.length
+  // Bulk window: bank transfers → review → only our two bookings → issue with one date.
+  page.on('dialog', (dlg) => dlg.accept())
+  await page.click('#rcptchips .chip[data-rm="تحويل بنكي"]')
+  await page.click('#rcptbulk')
+  await page.waitForSelector('#bulkrc .bkpick', { timeout: 10000 })
+  const bkDate = await page.inputValue('#bkdate')
+  await page.uncheck('#bkall')
+  await page.check(`.bkpick[data-b="${P1.id}"]`)
+  await page.check(`.bkpick[data-b="${P2.id}"]`)
+  await page.fill(`.bkname[data-b="${P2.id}"]`, 'רון מתוקן')
+  const goText = await page.textContent('#bkgo')
+  const docsBefore = docs.size
+  await page.click('#bkgo')
+  await page.waitForFunction((ids) => ids.every((id) => document.querySelector(`#bulkrc tr[data-b="${id}"] a.rchip.ok`)), [P1.id, P2.id], { timeout: 20000 })
+  await page.screenshot({ path: (process.env.SHOTDIR || '/tmp/claude-1000') + '/rcpt-bulk.png', fullPage: false })
+  const made = [...docs.values()].slice(docsBefore).map((d) => d._sent)
+  const v1 = (await get('/office/api/receipts?booking=' + P1.id)).payments, v2 = (await get('/office/api/receipts?booking=' + P2.id)).payments
+  results.uiBulkIssue = /أصدر 2/.test(goText) && made.length === 2
+    && made.every((m) => m.IssueDate && new Date(Number(/\d+/.exec(m.IssueDate)[0])).toISOString().slice(0, 10) === bkDate)
+    && made[0].GeneralCustomer.Name === 'רון מתוקן' && made[1].Payments.length === 2
+    && v1.every((p) => p.doc_status === 'issued' && p.issued_at.startsWith(bkDate))
+    && v2.find((p) => p.method === 'تحويل بنكي').doc_status === 'issued' && !v2.find((p) => p.method === 'شيك').doc_number
+  // Stops at the first error: quota on → nothing after the failing one.
+  const P3 = await seed({ name: 'جماعي ثالث', phone: '0590000043', status: 'مؤكد', event_date: '2031-08-03', price: 300 })
+  const P4 = await seed({ name: 'جماعي رابع', phone: '0590000044', status: 'مؤكد', event_date: '2031-08-04', price: 300 })
+  await payer(P3.id, 300, 'عربون', 'تحويل بنكي', '2031-01-01', 'א')
+  await payer(P4.id, 300, 'عربون', 'تحويل بنكي', '2031-01-02', 'ב')
+  await page.click('#bkclose')
+  await page.evaluate(() => loadFinance())
+  await page.waitForSelector('#rcptbulk', { timeout: 10000 })
+  await page.click('#rcptbulk')
+  await page.waitForSelector(`#bulkrc .bkpick[data-b="${P3.id}"]`, { timeout: 10000 })
+  await page.uncheck('#bkall')
+  await page.check(`.bkpick[data-b="${P3.id}"]`)
+  await page.check(`.bkpick[data-b="${P4.id}"]`)
+  await setMode('quota')
+  const c0 = calls.create
+  await page.click('#bkgo')
+  await page.waitForSelector(`#bulkrc tr[data-b="${P3.id}"] .rchip.bad`, { timeout: 20000 })
+  await setMode('ok')
+  const stopTxt = await page.textContent(`#bulkrc tr[data-b="${P3.id}"]`)
+  results.uiBulkStops = calls.create === c0 + 1 && /NotEnoughDocuments/.test(stopTxt)
+    && !(await page.$(`#bulkrc tr[data-b="${P4.id}"] .rchip`))
+  await page.click('#bkclose')
   await page.evaluate(() => { const d = document.querySelector('details[data-sec="fin_rcpt_done"]'); d.open = true; d.scrollIntoView({ block: 'start' }) })
   await page.waitForTimeout(700)
   await page.screenshot({ path: (process.env.SHOTDIR || '/tmp/claude-1000') + '/rcpt-finance.png' })

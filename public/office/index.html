@@ -493,6 +493,17 @@
     .mkform.multi .mkitems td:nth-child(1) input{min-width:6.5rem}
     .mkform.multi .mkitems td:nth-child(2) input, .mkform.multi .mkitems td:nth-child(3) input, .mkform.multi .mkitems .mki-q input{min-width:3.4rem}
   }
+  /* إيصالات جماعية (2026-12-20): review window over the page */
+  #bulkrc{position:fixed; inset:0; display:none; background:rgba(0,0,0,.6); z-index:55; padding:2.5vh 2vw; overflow:auto}
+  #bulkrc.open{display:block}
+  .bulkbox{max-width:1150px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:var(--r)}
+  .bulkbox header{display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.8rem 1.1rem; background:var(--panel-2); border-radius:var(--r) var(--r) 0 0}
+  .bulkbar{display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.7rem 1.1rem; font-size:.86rem}
+  .bulkbar input[type=date]{width:auto}
+  .bulkbox table input.bkname{min-width:11rem; padding:.25rem .45rem}
+  .bulkbox .pl{font-size:.76rem; white-space:nowrap}
+  .bulkbox tr.off td{opacity:.45}
+  .bulkfoot{display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; justify-content:space-between; padding:.8rem 1.1rem; border-top:1px solid var(--line); position:sticky; bottom:0; background:var(--panel)}
   #veil{position:fixed; inset:0; display:none; place-items:center; background:var(--bg); z-index:60; text-align:center; padding:2rem}
   @media (max-width:640px){ .drawer .body{grid-template-columns:1fr} .filters .search{max-width:none; flex:1} }
 </style>
@@ -580,6 +591,7 @@
 </aside>
 
 <div id="toast" role="status"></div>
+<div id="bulkrc" aria-modal="true" role="dialog"></div>
 <div id="veil"><div>
   <h2 style="color:var(--gold)">الجلسة غير مصرّح بها</h2>
   <p class="muted">افتح المكتب عبر الرابط المحمي وسجّل الدخول ببريدك، ثم أعد تحميل الصفحة.</p>
@@ -1043,6 +1055,7 @@ let finMonthYear = null;  // الأشهر table scope; null = first visit → th
 // «بانتظار إيصال» method filter (2026-12-20): chips, several can be on at once
 // (e.g. تحويل بنكي + Bit); empty = all. '' stands for a payment with no method recorded.
 const rcptMethods = new Set();
+let rcptShownIds = [];   // payment ids the «بانتظار إيصال» table shows right now (for the bulk button)
 const sumCol = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
 
 const hasPayFilters = () => !!(payF.q || payF.kind || payF.method || payF.month);
@@ -1293,6 +1306,7 @@ function renderFinance() {
       for (const m of [...rcptMethods]) if (!present.includes(m)) rcptMethods.delete(m);
       const shown = rcptMethods.size ? all.filter((p) => rcptMethods.has(mOf(p))) : all;
       const shownSum = sumCol(shown, 'amount');
+      rcptShownIds = shown.map((p) => p.id);
       const label = (m) => m || 'بلا طريقة';
       return sec('fin_rcpt', '🧾 بانتظار إيصال رسمي',
       rcptMethods.size
@@ -1305,6 +1319,7 @@ function renderFinance() {
           return `<button class="chip${rcptMethods.has(m) ? ' on' : ''}" data-rm="${esc(m)}">${esc(label(m))} (${rows.length}) · ${money(sumCol(rows, 'amount'))}</button>`;
         }).join('')}
       </div>` : ''}
+      <div class="chips" style="padding:.55rem .8rem 0"><button class="btn btn--sm" id="rcptbulk" title="راجِع قبل أي إرسال — لا يصدر شيء قبل تأكيدك">🧾 إيصالات لكل المعروض (${shown.length} دفعة · ${money(shownSum)})</button></div>
       <div class="tablebox" id="finrcpt"><table>
       <thead><tr><th>تاريخ الدفع</th><th>الرقم</th><th>العميل</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th></th></tr></thead>
       <tbody>${shown.map((p) => `<tr data-open="${p.booking_id}" style="cursor:pointer">
@@ -1455,6 +1470,8 @@ function renderFinance() {
   // متأخرات rows open the booking's drawer — the دفعة is recorded there.
   $$('#finod tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
   $$('#finrcpt tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
+  const bulkBtn = $('#rcptbulk', box);
+  if (bulkBtn) bulkBtn.onclick = () => openBulkReceipts(rcptShownIds);
   // «بانتظار إيصال» method chips: tap to add/remove a method; «الكل» clears.
   $$('#rcptchips .chip[data-rm]', box).forEach((c) => c.onclick = () => {
     const m = c.dataset.rm;
@@ -2937,6 +2954,7 @@ const rcptMsg = (e) => ({
   'not-receiptable': 'إحدى الدفعات المختارة لا تصلح للإيصال',
   'has-document': 'عليها إيصال صادر أو قيد الإصدار',
   'issue-failed': 'لم يصدر الإيصال — التفاصيل بجانب الدفعة',
+  'bad-issue-date': 'تاريخ المستند غير صالح', 'future-issue-date': 'لا تاريخ مستند في المستقبل',
 }[e] || e);
 const waText = (phone, text) => (phone ? waLink(phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
 
@@ -3030,6 +3048,124 @@ function renderReceipts(bookingId, r) {
       loadReceipts(bookingId);
     }
   };
+}
+
+// ── إيصالات جماعية (2026-12-20) ────────────────────────────────────────────────
+// The owner filters «بانتظار إيصال» (e.g. تحويل بنكي), then: one receipt per booking over
+// the shown payments. 'plan' only groups them (sends nothing); this window lets him fix
+// the printed names, untick any, and pick ONE document date (Invoice4U refuses a date
+// before its latest receipt). Only after confirm are they issued one by one through the
+// normal 'issue' (same claim / no-double safety), oldest payment first; the first error
+// stops the batch.
+let BULK = null;
+async function openBulkReceipts(ids) {
+  if (!ids.length) return;
+  const el = $('#bulkrc');
+  el.innerHTML = '<div class="bulkbox"><header><b>🧾 إيصالات جماعية</b></header><div class="bulkbar muted">يُجهَّز… لا يُرسل شيء</div></div>';
+  el.classList.add('open');
+  try {
+    const r = await api('/office/api/receipts', { method: 'POST', body: JSON.stringify({ action: 'plan', payment_ids: ids }) });
+    const date = r.min_date && r.min_date > r.today ? r.min_date : r.today;
+    BULK = { ...r, date, running: false, status: {},
+      picked: new Set(r.docs.filter((d) => d.payment_ids.length).map((d) => d.booking_id)) };
+    renderBulk();
+  } catch (e) {
+    if (e.message !== 'unauthorized') { toast('تعذّر تجهيز القائمة', true); closeBulk(); }
+  }
+}
+function closeBulk() {
+  if (BULK && BULK.running) return;
+  $('#bulkrc').classList.remove('open'); $('#bulkrc').innerHTML = '';
+  BULK = null;
+}
+function bulkPicked() { return BULK.docs.filter((d) => BULK.picked.has(d.booking_id) && d.payment_ids.length && !BULK.status[d.booking_id]?.ok); }
+function bulkFoot() {
+  const ds = bulkPicked();
+  $('#bkcount').innerHTML = `${ds.length} إيصال · <b class="pos">${money(ds.reduce((s, d) => s + Number(d.total), 0))}</b>`;
+  $('#bkgo').disabled = BULK.running || !ds.length;
+  $('#bkgo').textContent = BULK.running ? '⏳ يصدر…' : `🧾 أصدر ${ds.length} إيصالاً`;
+}
+function renderBulk() {
+  const B = BULK, el = $('#bulkrc');
+  const st = (d) => {
+    const x = B.status[d.booking_id];
+    if (!x) return d.payment_ids.length ? '' : '<span class="muted">لا دفعة صالحة</span>';
+    if (x.ok) return `<a class="rchip ok" href="${esc(x.url || '#')}" target="_blank" rel="noopener">🧾 ${esc(x.number)}</a>`;
+    if (x.busy) return '⏳';
+    return `<span class="rchip bad" title="${esc(x.error)}">⚠ ${esc(x.error.slice(0, 70))}</span>`;
+  };
+  el.innerHTML = `<div class="bulkbox">
+    <header><b>🧾 إيصالات جماعية — مراجعة قبل الإصدار</b><button class="btn btn--sm" id="bkclose">✕ إغلاق</button></header>
+    <div class="bulkbar">
+      <label>تاريخ المستند <input type="date" id="bkdate" value="${esc(B.date)}" ${B.min_date ? `min="${esc(B.min_date)}"` : ''} max="${esc(B.today)}"></label>
+      <span class="muted">${B.min_date ? `لا يقبل Invoice4U تاريخاً قبل ${dmy(B.min_date)} (تاريخ آخر إيصال) · ` : ''}تاريخ الدفع الحقيقي يبقى مطبوعاً في سطر الدفعة · إيصال واحد لكل حجز · لا يُرسل بريد لأحد</span>
+    </div>
+    <div class="tablebox" style="border-radius:0; border-left:0; border-right:0"><table>
+      <thead><tr><th><input type="checkbox" id="bkall" title="الكل" ${B.docs.every((d) => !d.payment_ids.length || B.picked.has(d.booking_id)) ? 'checked' : ''}></th>
+        <th>الرقم</th><th>العميل في المكتب</th><th>الاسم على الإيصال</th><th>الدفعات</th><th>المبلغ</th><th>الحالة</th></tr></thead>
+      <tbody>${B.docs.map((d) => {
+        const done = B.status[d.booking_id]?.ok, can = d.payment_ids.length && !done;
+        return `<tr class="${B.picked.has(d.booking_id) && d.payment_ids.length ? '' : 'off'}" data-b="${d.booking_id}">
+        <td><input type="checkbox" class="bkpick" data-b="${d.booking_id}" ${B.picked.has(d.booking_id) && d.payment_ids.length ? 'checked' : ''} ${can && !B.running ? '' : 'disabled'}></td>
+        <td class="num muted">${esc(d.booking_no || '#' + d.booking_id)}</td>
+        <td>${esc(d.client || '—')}<div class="muted" style="font-size:.72rem">${esc(d.occasion || '')}${d.event_date ? ' · ' + dmy(d.event_date) : ''}</div></td>
+        <td><input class="bkname" data-b="${d.booking_id}" value="${esc(d.name || '')}" ${can && !B.running ? '' : 'disabled'} title="يُطبع كما تكتبه"></td>
+        <td>${d.payments.map((p) => `<div class="pl${p.blocker ? ' muted' : ''}">${dmy(p.paid_on)} · ${esc(p.kind || 'دفعة')} · ${esc(p.method || '—')} · ${money(p.amount)}${p.blocker ? ' — ' + esc(RCPT_WHY[p.blocker] || p.blocker) : ''}</div>`).join('')}
+          ${d.item ? `<div class="muted" style="font-size:.7rem">${esc(d.item)}</div>` : ''}</td>
+        <td class="num pos">${money(d.total)}</td>
+        <td>${st(d)}</td></tr>`; }).join('')}</tbody>
+    </table></div>
+    <div class="bulkfoot"><span id="bkcount"></span>
+      <span class="muted" style="font-size:.78rem">مستندات رسمية بأرقام متسلسلة — لا تُحذف · تصدر واحداً واحداً، الأقدم دفعاً أولاً، وتتوقف عند أول خطأ</span>
+      <button class="btn" id="bkgo"></button></div>
+  </div>`;
+  bulkFoot();
+  $('#bkclose').onclick = closeBulk;
+  $('#bkdate').onchange = (e) => { B.date = e.target.value; };
+  $$('.bkpick', el).forEach((c) => c.onchange = () => {
+    const id = Number(c.dataset.b);
+    if (c.checked) B.picked.add(id); else B.picked.delete(id);
+    c.closest('tr').classList.toggle('off', !c.checked); bulkFoot();
+  });
+  $('#bkall').onchange = (e) => {
+    for (const d of B.docs) if (d.payment_ids.length && !B.status[d.booking_id]?.ok) { if (e.target.checked) B.picked.add(d.booking_id); else B.picked.delete(d.booking_id); }
+    renderBulk();
+  };
+  $$('.bkname', el).forEach((i) => i.oninput = () => { B.docs.find((d) => d.booking_id === Number(i.dataset.b)).name = i.value; });
+  $('#bkgo').onclick = runBulk;
+}
+async function runBulk() {
+  const B = BULK, ds = bulkPicked();
+  if (!ds.length || B.running) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(B.date || '')) { toast('اختر تاريخ المستند', true); return; }
+  if (B.min_date && B.date < B.min_date) { toast(`التاريخ لا يمكن أن يسبق ${dmy(B.min_date)}`, true); return; }
+  if (B.date > B.today) { toast('لا تاريخ في المستقبل', true); return; }
+  const noName = ds.find((d) => !String(d.name || '').trim());
+  if (noName) { toast(`اكتب الاسم على إيصال ${noName.booking_no || ''}`, true); return; }
+  const sum = ds.reduce((s, d) => s + Number(d.total), 0);
+  if (!confirm(`إصدار ${ds.length} إيصالاً رسمياً بمجموع ${money(sum)}\nبتاريخ مستند ${dmy(B.date)}؟\nمستندات رسمية برقم متسلسل — لا تُحذف، تُلغى فقط بمستند إلغاء.`)) return;
+  B.running = true; renderBulk();
+  let made = 0, stopped = null;
+  for (const d of ds) {
+    B.status[d.booking_id] = { busy: true }; renderBulk();
+    try {
+      const r = await fetch('/office/api/receipts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'issue', payment_ids: d.payment_ids, name: d.name.trim(), item: d.item, issue_date: B.date }) });
+      if (r.status === 403) { $('#veil').style.display = 'grid'; throw new Error('unauthorized'); }
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || res.ok === false) throw Object.assign(new Error(res.error || String(r.status)), { detail: res.detail });
+      B.status[d.booking_id] = { ok: true, number: res.issued.number, url: res.issued.url };
+      made++;
+      if (res.issued.tax > 0) { stopped = 'الإيصال احتسب ضريبة — راجع إعدادات Invoice4U'; break; }
+    } catch (e) {
+      B.status[d.booking_id] = { ok: false, error: e.detail ? 'Invoice4U: ' + e.detail : rcptMsg(e.message) };
+      stopped = B.status[d.booking_id].error;
+      break;
+    }
+  }
+  B.running = false; renderBulk();
+  toast(stopped ? `صدر ${made} · توقّف: ${stopped}` : `🧾 صدر ${made} إيصالاً ✓`, !!stopped);
+  try { RCPT = await api('/office/api/receipts'); if ($('#finance')) renderFinance(); } catch { /* next load */ }
 }
 
 // Open the editor for any booking id, even one not in the loaded grid rows (the

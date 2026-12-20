@@ -11,6 +11,13 @@
          → the exact body that WOULD be sent. Sends nothing.
   POST { action: 'issue', …same }   → issues ONE document covering those payments
   POST { action: 'skip' | 'unskip', payment_ids }
+  POST { action: 'plan', payment_ids } (2026-12-20, bulk receipts) → the documents a batch
+         WOULD make: one per booking over its receiptable payments among those ids, with the
+         default printed name/item, plus the earliest document date Invoice4U will accept
+         (the latest receipt's date — it refuses earlier ones, `3 InvalidDateRange`). Sends
+         nothing. The office then issues them one by one through 'issue' (same safety).
+  preview/issue take an optional issue_date (YYYY-MM-DD, not in the future): the document
+  date; the payment lines keep the real payment dates.
 
   Several payments of the same booking can share one document (the owner's 70003 did:
   Bit advance + cash on the day). Every covered row gets the same doc_number/doc_url/
@@ -152,12 +159,66 @@ async function loadRows(env, list) {
 }
 
 // Record a document on rows; returns the refreshed booking view.
-async function markIssued(env, list, d, apiIdentifier) {
+// issued_at = the document date when one was chosen (so Finance shows the date printed
+// on the receipt), else now.
+async function markIssued(env, list, d, apiIdentifier, issueDate) {
   await env.DB.prepare(
     `UPDATE payments SET doc_type = ?1, doc_number = ?2, doc_url = ?3, doc_status = 'issued',
-       doc_error = NULL, api_identifier = ?4, issued_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
-     WHERE id IN (${list.map((_, i) => `?${i + 5}`).join(',')})`
-  ).bind(String(DOC_TYPE), d.number, d.url, apiIdentifier, ...list).run()
+       doc_error = NULL, api_identifier = ?4,
+       issued_at = COALESCE(?5, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+     WHERE id IN (${list.map((_, i) => `?${i + 6}`).join(',')})`
+  ).bind(String(DOC_TYPE), d.number, d.url, apiIdentifier,
+    issueDate ? `${issueDate}T09:00:00Z` : null, ...list).run()
+}
+
+const israelToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })
+
+// The latest document date on any receipt we know of (office ledger + Invoice4U's own
+// list when reachable): Invoice4U refuses a new document dated before it.
+async function earliestDate(env) {
+  const r = await env.DB.prepare(
+    `SELECT MAX(substr(issued_at, 1, 10)) AS d FROM payments WHERE doc_number IS NOT NULL`).first()
+  let d = r?.d || null
+  if (configured(env)) {
+    try {
+      for (const x of await listDocuments(env)) if (x.date && x.type === DOC_TYPE && (!d || x.date > d)) d = x.date
+    } catch { /* the ledger's date is the fallback */ }
+  }
+  return d
+}
+
+// 'plan': group the given payments into the documents a batch would make. Read-only.
+async function plan(env, list) {
+  const rows = await loadRows(env, list)
+  const byBooking = new Map()
+  for (const p of rows) {
+    if (!byBooking.has(p.booking_id)) byBooking.set(p.booking_id, [])
+    byBooking.get(p.booking_id).push(p)
+  }
+  const ids = [...byBooking.keys()]
+  const bk = ids.length ? (await env.DB.prepare(
+    `SELECT id, booking_no, name, first_name, last_name, event_date, occasion, city
+     FROM bookings WHERE id IN (${inList(ids.length)})`).bind(...ids).all()).results : []
+  const docs = []
+  for (const b of bk) {
+    const pays = byBooking.get(b.id)
+      .sort((a, c) => (a.paid_on < c.paid_on ? -1 : a.paid_on > c.paid_on ? 1 : a.id - c.id))
+      .map((p) => ({ id: p.id, amount: p.amount, kind: p.kind, method: p.method, paid_on: p.paid_on,
+        payer: p.payer, blocker: blocker(p) }))
+    const open = pays.filter((p) => !p.blocker)
+    docs.push({
+      booking_id: b.id, booking_no: b.booking_no, client: clientName(b),
+      occasion: b.occasion, city: b.city, event_date: b.event_date,
+      payments: pays, payment_ids: open.map((p) => p.id),
+      total: open.reduce((s, p) => s + Number(p.amount), 0),
+      name: open.find((p) => p.payer)?.payer || clientName(b),
+      item: open.length ? itemName(open) : null,
+      first_paid: open[0]?.paid_on || pays[0]?.paid_on || null,
+    })
+  }
+  // Oldest payment first, so the receipt numbers follow the order the money came in.
+  docs.sort((a, c) => String(a.first_paid || '').localeCompare(String(c.first_paid || '')) || a.booking_id - c.booking_id)
+  return { ok: true, configured: configured(env), docs, min_date: await earliestDate(env), today: israelToday() }
 }
 
 export async function onRequestPost({ request, env }) {
@@ -166,6 +227,10 @@ export async function onRequestPost({ request, env }) {
   const action = b.action
   const list = ids(b.payment_ids)
   if (!list.length) return bad('missing-payments')
+  if (action === 'plan') {
+    if (list.length > 500) return bad('too-many')
+    return Response.json(await plan(env, list))
+  }
   const rows = await loadRows(env, list)
   if (rows.length !== list.length) return bad('payment-not-found', 404)
   const bookingIds = new Set(rows.map((p) => p.booking_id))
@@ -189,6 +254,12 @@ export async function onRequestPost({ request, env }) {
   const identifier = String(b.identifier || '').replace(/\D/g, '')
   if (identifier && identifier.length > 9) return bad('bad-identifier')
   const item = String(b.item || '').trim().slice(0, 120) || null
+  let issueDate = null
+  if (b.issue_date) {
+    issueDate = String(b.issue_date)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || isNaN(Date.parse(issueDate))) return bad('bad-issue-date')
+    if (issueDate > israelToday()) return bad('future-issue-date')
+  }
   let emails = []
   if (b.email_client) {
     const bk = await env.DB.prepare('SELECT email FROM bookings WHERE id = ?1').bind(bookingId).first()
@@ -196,7 +267,7 @@ export async function onRequestPost({ request, env }) {
     emails = [bk.email]
   }
   rows.sort((a, c) => (a.paid_on < c.paid_on ? -1 : a.paid_on > c.paid_on ? 1 : a.id - c.id))
-  const { doc, total } = buildDocument(rows, { name, identifier, item, emails })
+  const { doc, total } = buildDocument(rows, { name, identifier, item, emails, issueDate })
 
   if (action === 'preview') return Response.json({ ok: true, configured: configured(env), doc, total })
   if (!configured(env)) return bad('not-configured', 503)
@@ -208,7 +279,7 @@ export async function onRequestPost({ request, env }) {
       const found = await findExisting(env, key)
       if (found) {
         const covered = rows.filter((p) => p.api_identifier === key).map((p) => p.id)
-        await markIssued(env, covered, found, key)
+        await markIssued(env, covered, found, key, issueDate)
         return Response.json({ ...(await bookingView(env, bookingId)), issued: found, recovered: true })
       }
     }
@@ -236,6 +307,6 @@ export async function onRequestPost({ request, env }) {
     ).bind(String(res.error).slice(0, 500), ...list).run()
     return bad('issue-failed', 502, { detail: res.error })
   }
-  await markIssued(env, list, res.doc, key)
+  await markIssued(env, list, res.doc, key, issueDate)
   return Response.json({ ...(await bookingView(env, bookingId)), issued: res.doc, duplicate: res.duplicate })
 }
