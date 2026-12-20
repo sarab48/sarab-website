@@ -1040,6 +1040,9 @@ let PAYL = null;  // the ledger list under the current filters (rows + matched c
 let RCPT = null;  // /office/api/receipts — payments still waiting for an official receipt
 const payF = { q: '', kind: '', method: '', month: '' };
 let finMonthYear = null;  // الأشهر table scope; null = first visit → the current year
+// «بانتظار إيصال» method filter (2026-12-20): chips, several can be on at once
+// (e.g. تحويل بنكي + Bit); empty = all. '' stands for a payment with no method recorded.
+const rcptMethods = new Set();
 const sumCol = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
 
 const hasPayFilters = () => !!(payF.q || payF.kind || payF.method || payF.month);
@@ -1282,11 +1285,29 @@ function renderFinance() {
 
     ${sec('fin_years', '📊 السنوات — مالياً', yHead, yearsBody, true)}
     ${sec('fin_months', '🗓 الأشهر — المقبوضات وصافي الدخل', mHead, monthsBody, true)}
-    ${RCPT && RCPT.awaiting.length ? sec('fin_rcpt', '🧾 بانتظار إيصال رسمي',
-      `${RCPT.awaiting.length} دفعة · <b>${money(RCPT.total)}</b>`,
-      `<div class="tablebox" id="finrcpt"><table>
+    ${RCPT && RCPT.awaiting.length ? (() => {
+      const all = RCPT.awaiting;
+      const mOf = (p) => p.method || '';
+      const present = [...new Set(all.map(mOf))]
+        .sort((a, b) => (a === '') - (b === '') || all.filter((p) => mOf(p) === b).length - all.filter((p) => mOf(p) === a).length);
+      for (const m of [...rcptMethods]) if (!present.includes(m)) rcptMethods.delete(m);
+      const shown = rcptMethods.size ? all.filter((p) => rcptMethods.has(mOf(p))) : all;
+      const shownSum = sumCol(shown, 'amount');
+      const label = (m) => m || 'بلا طريقة';
+      return sec('fin_rcpt', '🧾 بانتظار إيصال رسمي',
+      rcptMethods.size
+        ? `${[...rcptMethods].map(label).map(esc).join(' + ')}: ${shown.length} دفعة · <b>${money(shownSum)}</b> <span class="muted">(من ${all.length} · ${money(RCPT.total)})</span>`
+        : `${all.length} دفعة · <b>${money(RCPT.total)}</b>`,
+      `${present.length > 1 ? `<div class="chips" id="rcptchips" style="padding:.55rem .8rem 0">
+        <button class="chip${!rcptMethods.size ? ' on' : ''}" data-rm="*">الكل · ${money(RCPT.total)}</button>
+        ${present.map((m) => {
+          const rows = all.filter((p) => mOf(p) === m);
+          return `<button class="chip${rcptMethods.has(m) ? ' on' : ''}" data-rm="${esc(m)}">${esc(label(m))} (${rows.length}) · ${money(sumCol(rows, 'amount'))}</button>`;
+        }).join('')}
+      </div>` : ''}
+      <div class="tablebox" id="finrcpt"><table>
       <thead><tr><th>تاريخ الدفع</th><th>الرقم</th><th>العميل</th><th>النوع</th><th>الطريقة</th><th>المبلغ</th><th></th></tr></thead>
-      <tbody>${RCPT.awaiting.map((p) => `<tr data-open="${p.booking_id}" style="cursor:pointer">
+      <tbody>${shown.map((p) => `<tr data-open="${p.booking_id}" style="cursor:pointer">
         <td class="num">${dmy(p.paid_on)}</td>
         <td class="num muted">${esc(p.booking_no || '#' + p.booking_id)}</td>
         <td><b>${esc(fullName(p))}</b></td>
@@ -1295,8 +1316,10 @@ function renderFinance() {
         <td class="num pos">${money(p.amount)}</td>
         <td>${p.doc_status === 'failed' ? '<span class="rchip bad">⚠ فشل</span>' : p.doc_status === 'pending' ? '<span class="rchip bad">⏳</span>' : ''}</td>
       </tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="5">المجموع (${shown.length})${rcptMethods.size ? ' — ' + [...rcptMethods].map(label).map(esc).join(' + ') : ''}</td>
+        <td class="num pos">${money(shownSum)}</td><td></td></tr></tfoot>
     </table>
-    <div class="secnote">افتح الحجز ← «الإيصالات الرسمية»: أصدر إيصالاً أو علّمها «بلا إيصال» فتختفي من هنا</div></div>`) : ''}
+    <div class="secnote">افتح الحجز ← «الإيصالات الرسمية»: أصدر إيصالاً أو علّمها «بلا إيصال» فتختفي من هنا · اختر طريقة أو أكثر (مثلاً تحويل بنكي + Bit) فيُحسب مجموعها</div></div>`); })() : ''}
     ${RCPT && RCPT.issued && RCPT.issued.length ? (() => {
       const yr = String(new Date().getFullYear());
       const yrSum = sumCol(RCPT.issued.filter((d) => String(d.issued_at || '').startsWith(yr)), 'amount');
@@ -1432,6 +1455,13 @@ function renderFinance() {
   // متأخرات rows open the booking's drawer — the دفعة is recorded there.
   $$('#finod tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
   $$('#finrcpt tr[data-open]', box).forEach((r) => r.onclick = () => openDrawerById(Number(r.dataset.open)));
+  // «بانتظار إيصال» method chips: tap to add/remove a method; «الكل» clears.
+  $$('#rcptchips .chip[data-rm]', box).forEach((c) => c.onclick = () => {
+    const m = c.dataset.rm;
+    if (m === '*') rcptMethods.clear();
+    else if (rcptMethods.has(m)) rcptMethods.delete(m); else rcptMethods.add(m);
+    renderFinance();
+  });
   $$('#finrcptdone tr[data-open]', box).forEach((r) => r.onclick = (ev) => {
     if (ev.target.closest('a')) return;  // the 🧾 link opens the PDF, not the booking
     openDrawerById(Number(r.dataset.open));

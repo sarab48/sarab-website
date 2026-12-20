@@ -1507,3 +1507,14 @@ location").**
   don't open a booking; total and year total include them. Live expected: 5 · ₪6,200.
 - Tests: `_vreceipts.mjs` 23 checks (+ handListed, handDownDegrades, uiHandRows; the stub
   answers `GetDocuments` with two hand-made documents plus what it issued).
+
+### 2026-12-20 — «بانتظار إيصال» payment-method filter — LIVE (deploy `9e9c5216`, rollback `c1caf260`)
+
+- Owner: filter the waiting-for-receipt list by method (e.g. only bank transfers, or bank
+  transfer + Bit) with the sum calculated automatically.
+- Office only (`public/office/index.html`): a chip per method present in the list, each
+  with its count and sum («بلا طريقة» for rows with no method); several can be on at once,
+  «الكل» clears. Section head and a new table footer show the shown rows' count and sum
+  (+ "of N · total" when filtered). Client-side; no API or DB change.
+- Tests: `_vreceipts.mjs` 24 checks (+ uiMethodFilter: Bit alone, then Bit + نقداً, rows
+  and footer sum match the API; seeds one cash booking, cleaned up).
