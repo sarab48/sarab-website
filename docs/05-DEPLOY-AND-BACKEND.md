@@ -1568,3 +1568,18 @@ location").**
   first error showing Invoice4U's own text; then the Finance lists reload. No email.
 - Tests: `_vreceipts.mjs` 28 checks (+ bulkPlan, issueDateGuards, uiBulkIssue, uiBulkStops;
   the stub now refuses a date before its latest document, like Invoice4U).
+
+### 2026-12-20 — owner's first bulk batch (bank transfers) — reviewed read-only: all good
+
+- Owner ran the bulk window on تحويل بنكي: **36 receipts, 70006–70041, document date
+  2026-12-03, ₪20,450** (39 payments; 3 bookings with two payments each → one receipt:
+  SARAB-097, -115, -127). Cross-check vs Invoice4U (GetDocuments + GetDocumentByNumber):
+  every receipt linked to its payment rows, total = Σ linked, payment lines = ledger
+  (method, amount, real paid date), no tax, no email, numbers and dates in order, names
+  all Hebrew = the bank payer; no pending/failed rows; 0 bank transfers left waiting.
+  SARAB-024 + SARAB-025 (70010, 70011) share a payer/phone — two events, not a duplicate.
+- Totals after: ledger 97,060 · receipted 26,950 (42 receipts) · waiting 70,310
+  (+400 tips −600 refunds = the ledger).
+- Old, not from the batch: hand-made 70001 prints its payment line as 2026-08-10 while the
+  receipt is dated 2026-06-21 and the ledger payment (SARAB-004) is 2026-06-21.
+- Note: GetDocumentByNumber does not return ClientName; GetDocuments does.
