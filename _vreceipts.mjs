@@ -220,6 +220,7 @@ try {
     && g2.payment_ids.length === 1 && g2.total === 300 && g2.payments.find((p) => p.method === 'شيك').blocker === 'cheque-manual'
     && pl.docs[0].booking_id === P2.id                        // oldest payment first
     && /^\d{4}-\d{2}-\d{2}$/.test(pl.min_date) && pl.today >= pl.min_date
+    && g1.name_from === 'payer' && g1.refunds === 0 && g1.docs === null
   const fut = await R({ action: 'issue', payment_ids: g2.payment_ids, name: 'x', issue_date: '2099-01-01' })
   const early = await R({ action: 'issue', payment_ids: g2.payment_ids, name: 'x', issue_date: '2026-01-01' })
   results.issueDateGuards = !fut.ok && fut.error === 'future-issue-date' && !early.ok && /InvalidDateRange/.test(early.detail || '')
@@ -314,6 +315,30 @@ try {
   const stopTxt = await page.textContent(`#bulkrc tr[data-b="${P3.id}"]`)
   results.uiBulkStops = calls.create === c0 + 1 && /NotEnoughDocuments/.test(stopTxt)
     && !(await page.$(`#bulkrc tr[data-b="${P4.id}"] .rchip`))
+  await page.click('#bkclose')
+  // «لها إيصال سابق» (2026-12-20): P2 has receipt (bank) + a waiting cheque → shown; refund flag.
+  await page.evaluate(() => loadFinance())
+  await page.waitForSelector('#rcpthasdoc', { timeout: 10000 })
+  await page.click('#rcptchips .chip[data-rm="*"]')
+  await page.click('#rcpthasdoc')
+  const hdRows = await page.$$eval('#finrcpt tbody tr', (rs) => rs.map((r) => r.textContent))
+  const awH = (await get('/office/api/receipts')).awaiting
+  const expect = awH.filter((p) => p.booking_docs)
+  results.uiHasDocFilter = hdRows.length === expect.length && hdRows.length > 0
+    && hdRows.some((t) => t.includes('جماعي ثان') && t.includes('🧾'))
+    && !hdRows.some((t) => t.includes('إيصال واجهة'))
+    && Number((await page.textContent('#finrcpt tfoot')).replace(/[^\d]/g, ' ').trim().split(/\s+/).pop()) === expect.reduce((t, p) => t + p.amount, 0)
+  await page.click('#rcptchips .chip[data-rm="*"]')
+  // A booking with a refund starts unticked in the bulk window, with a warning.
+  const P5 = await seed({ name: 'جماعي مسترد', phone: '0590000045', status: 'ملغي', event_date: '2031-08-05', price: 300 })
+  await payer(P5.id, 300, 'عربون', 'Bit', '2031-01-03', '')
+  await pay(P5.id, -300, 'استرداد', 'Bit', '2031-01-10')
+  await page.evaluate(() => loadFinance())
+  await page.waitForSelector('#rcptbulk', { timeout: 10000 })
+  await page.click('#rcptbulk')
+  await page.waitForSelector(`#bulkrc .bkpick[data-b="${P5.id}"]`, { state: 'attached', timeout: 10000 })
+  const p5row = await page.textContent(`#bulkrc tr[data-b="${P5.id}"]`)
+  results.uiRefundUnticked = !(await page.isChecked(`.bkpick[data-b="${P5.id}"]`)) && /استرداد/.test(p5row) && /اسم الحجز/.test(p5row)
   await page.click('#bkclose')
   await page.evaluate(() => { const d = document.querySelector('details[data-sec="fin_rcpt_done"]'); d.open = true; d.scrollIntoView({ block: 'start' }) })
   await page.waitForTimeout(700)

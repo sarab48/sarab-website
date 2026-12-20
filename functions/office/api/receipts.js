@@ -81,7 +81,13 @@ async function bookingView(env, bookingId) {
 async function awaiting(env) {
   const r = await env.DB.prepare(
     `SELECT p.id, p.booking_id, p.amount, p.kind, p.method, p.paid_on, p.doc_status, p.doc_error,
-            b.booking_no, b.name, b.first_name, b.last_name, b.event_date, b.status
+            b.booking_no, b.name, b.first_name, b.last_name, b.event_date, b.status,
+            -- 2026-12-20: receipts this booking already has (deposit done, final payment
+            -- waiting) and money refunded on it — the office filters / warns on these.
+            (SELECT GROUP_CONCAT(DISTINCT q.doc_number) FROM payments q
+              WHERE q.booking_id = p.booking_id AND q.doc_number IS NOT NULL) AS booking_docs,
+            (SELECT COALESCE(-SUM(q.amount), 0) FROM payments q
+              WHERE q.booking_id = p.booking_id AND q.amount < 0) AS booking_refunds
      FROM payments p JOIN bookings b ON b.id = p.booking_id
      WHERE p.doc_number IS NULL AND COALESCE(p.doc_status, '') != 'skipped'
        AND p.amount > 0 AND COALESCE(p.kind, '') NOT IN ('إكرامية', 'استرداد')
@@ -197,8 +203,11 @@ async function plan(env, list) {
   }
   const ids = [...byBooking.keys()]
   const bk = ids.length ? (await env.DB.prepare(
-    `SELECT id, booking_no, name, first_name, last_name, event_date, occasion, city
-     FROM bookings WHERE id IN (${inList(ids.length)})`).bind(...ids).all()).results : []
+    `SELECT b.id, b.booking_no, b.name, b.first_name, b.last_name, b.event_date, b.occasion, b.city, b.status,
+            (SELECT COALESCE(-SUM(q.amount), 0) FROM payments q WHERE q.booking_id = b.id AND q.amount < 0) AS refunds,
+            (SELECT GROUP_CONCAT(DISTINCT q.doc_number) FROM payments q
+              WHERE q.booking_id = b.id AND q.doc_number IS NOT NULL) AS docs
+     FROM bookings b WHERE b.id IN (${inList(ids.length)})`).bind(...ids).all()).results : []
   const docs = []
   for (const b of bk) {
     const pays = byBooking.get(b.id)
@@ -208,10 +217,12 @@ async function plan(env, list) {
     const open = pays.filter((p) => !p.blocker)
     docs.push({
       booking_id: b.id, booking_no: b.booking_no, client: clientName(b),
-      occasion: b.occasion, city: b.city, event_date: b.event_date,
+      occasion: b.occasion, city: b.city, event_date: b.event_date, status: b.status,
+      refunds: Number(b.refunds) || 0, docs: b.docs || null,
       payments: pays, payment_ids: open.map((p) => p.id),
       total: open.reduce((s, p) => s + Number(p.amount), 0),
       name: open.find((p) => p.payer)?.payer || clientName(b),
+      name_from: open.find((p) => p.payer) ? 'payer' : 'booking',
       item: open.length ? itemName(open) : null,
       first_paid: open[0]?.paid_on || pays[0]?.paid_on || null,
     })

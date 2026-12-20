@@ -1583,3 +1583,23 @@ location").**
 - Old, not from the batch: hand-made 70001 prints its payment line as 2026-08-10 while the
   receipt is dated 2026-06-21 and the ledger payment (SARAB-004) is 2026-06-21.
 - Note: GetDocumentByNumber does not return ClientName; GetDocuments does.
+
+### 2026-12-20 — Bit batch reviewed + «🧾 لها إيصال سابق» filter + refund/name warnings — LIVE (deploy `772de595`, rollback `76c74073`)
+
+- Owner's Bit batch, reviewed read-only: **23 receipts 70042–70064, dated 2026-12-03, ₪8,250,
+  26 Bit payments** (70044 SARAB-064 and 70059 SARAB-119 cover two each). All linked, totals
+  = linked payments, payment lines = ledger, no tax/email, order fine, nothing pending/failed,
+  0 Bit waiting. Two findings: (1) Bit payments carry no payer name → names fell back to the
+  booking name: 21 Arabic, 1 Hebrew, 1 Latin (bank batch was all Hebrew). (2) **70054
+  (SARAB-105) and 70060 (SARAB-120) are for ₪300 deposits later refunded** (both bookings
+  ملغي) — told the owner to ask the accountant how to record it; nothing done.
+- Totals after: ledger 97,060 · receipted 35,200 (65 receipts) · waiting 62,060 (all cash).
+- Filter (owner: show the payments still waiting whose event already has a receipt, e.g. the
+  deposit receipted, cash final waiting): `awaiting` rows carry `booking_docs` +
+  `booking_refunds`; chip «🧾 لها إيصال سابق (n · ₪)», combinable with the method chips;
+  rows show the booking's earlier receipt numbers and «↩ استرداد» when money was refunded.
+  Live at the time: 29 payments, 29 bookings, ₪47,100, all cash.
+- Bulk window: plan returns `refunds`, `docs`, `status`, `name_from`; a booking with a refund
+  starts UNTICKED with «⚠ استرداد»; a name taken from the booking (no payer on the payment)
+  says so under the name box.
+- Tests `_vreceipts.mjs` 30 (+ uiHasDocFilter, uiRefundUnticked).
