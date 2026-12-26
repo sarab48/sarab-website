@@ -305,3 +305,16 @@ CREATE TABLE IF NOT EXISTS booking_prints (
   pos           INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_bprints_booking ON booking_prints(booking_id);
+
+-- مصاريف خاصة (2026-12-26 — db/migrations/2026-12-26-event-costs.sql): free expense lines on
+-- an event's Finance row, for events whose costs don't fit the fixed boxes.
+-- event_finances.total_expenses = fixed costs + Σ unit_cost × COALESCE(qty, 1).
+CREATE TABLE IF NOT EXISTS event_costs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  finance_id  INTEGER NOT NULL,     -- event_finances.id
+  label       TEXT NOT NULL,        -- المصروف
+  unit_cost   REAL,                 -- تكلفة الواحدة ₪
+  qty         REAL,                 -- العدد; NULL = 1
+  pos         INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_ecosts_finance ON event_costs(finance_id);

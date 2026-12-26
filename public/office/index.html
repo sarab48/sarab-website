@@ -164,6 +164,16 @@
   #f_price.byprints{font-weight:700; opacity:.85}
   @media (max-width:640px){ .printbox th:nth-child(5), .printbox td:nth-child(5){display:none} .printbox th:nth-child(1){width:30%} }
 
+  /* مصاريف خاصة — free expense lines in an event's Finance row; one small button until used */
+  .xcost{grid-column:1 / -1; justify-self:start; width:100%; max-width:640px}
+  .xcost:not(.on){background:none; border:0; padding:0}
+  .xcost:not(.on) .xcbody, .xcost.on>.xcopen{display:none}
+  .xcbody{display:grid; gap:.45rem}
+  .xcost.printbox th:nth-child(1){width:40%} .xcost.printbox th:nth-child(4){width:19%} .xcost.printbox th:nth-child(5){width:1.9rem}
+  .xcost.printbox th:nth-child(5), .xcost.printbox td:nth-child(5){display:table-cell}
+  /* phone: the finance table scrolls sideways — keep this box inside the visible width */
+  @media (max-width:720px){ .xcost{max-width:calc(100vw - 4.4rem)} .xcost.printbox th:nth-child(1){width:34%} .xcost.printbox th:nth-child(4){width:21%} }
+
   /* pricing manager + drawer intel */
   .pricing{display:grid; gap:1rem}
   .pricing table{min-width:0; width:100%}
@@ -979,7 +989,7 @@ const GENF = [['date','التاريخ','date'],['category','الفئة','list:ex
 const INVF = [['item','الصنف'],['unit','الوحدة'],['qty_initial','الكمية الأولية','number'],
   ['qty_added','المُضاف','number'],['qty_used','المُستخدم','number'],['alert_at','حد التنبيه','number']];
 
-function egrid(def, obj) {
+function egrid(def, obj, tail = '') {
   return '<div class="editgrid">' + def.map(([k, l, kind, ph]) => {
     const v = obj && obj[k] != null ? obj[k] : '';
     let input;
@@ -993,7 +1003,7 @@ function egrid(def, obj) {
     } else input = `<input data-k="${k}" value="${esc(v)}">`;
     const hint = k === 'print_unit_cost' ? '<small class="muted pcost"></small>' : '';
     return `<div class="field"><label>${l}</label>${input}${hint}</div>`;
-  }).join('') + `<div class="acts">
+  }).join('') + tail + `<div class="acts">
       <button class="btn btn--sm esave">${obj ? 'حفظ' : 'إضافة'}</button>
       ${obj ? '<button class="btn btn--sm btn--danger edel">حذف</button>' : ''}
       <button class="btn btn--ghost btn--sm ecancel">إلغاء</button>
@@ -1013,10 +1023,66 @@ document.addEventListener('input', (e) => {
   if (g && /^print(ing|_unit_cost)$/.test(e.target.dataset.k || '')) printCostHint(g);
 });
 
+// مصاريف خاصة (2026-12-26, owner: special events have expenses the fixed boxes don't — "does
+// not take space, we use it only on special events"): one small button in the event's editor;
+// opened, a line per expense — name, cost of one, how many (empty = 1). Sent as `costs`; the
+// server adds Σ to the event's expenses (finance.js recomputeEvent). An event that has lines
+// opens with them showing.
+const costRowHtml = (c = {}) => `<tr class="xcl">
+    <td><input data-c="label" value="${esc(c.label ?? '')}" placeholder="مثلاً: إطارات"></td>
+    <td><input data-c="unit_cost" type="number" step="any" inputmode="decimal" value="${esc(c.unit_cost ?? '')}"></td>
+    <td><input data-c="qty" type="number" step="any" inputmode="decimal" placeholder="1" value="${esc(c.qty ?? '')}"></td>
+    <td class="num xcl-sum">—</td>
+    <td><button type="button" class="paydel xcl-del" title="احذف هذا السطر">✕</button></td>
+  </tr>`;
+function costsHtml(e) {
+  const lines = (e && e.costs) || [];
+  return `<div class="printbox xcost${lines.length ? ' on' : ''}">
+    <button type="button" class="btn btn--sm btn--ghost xcopen">+ مصاريف خاصة بهذه المناسبة</button>
+    <div class="xcbody">
+      <div class="phead"><b>🧾 مصاريف خاصة بهذه المناسبة</b>
+        <span class="muted pnote">سطر لكل مصروف · العدد فارغ = 1 · تُضاف إلى مصاريف المناسبة</span></div>
+      <table><thead><tr><th>المصروف</th><th>تكلفة الواحدة ₪</th><th>العدد</th><th>المجموع</th><th></th></tr></thead>
+        <tbody>${(lines.length ? lines : [{}]).map(costRowHtml).join('')}</tbody></table>
+      <div class="prfoot"><button type="button" class="btn btn--ghost btn--sm xcadd">+ مصروف آخر</button>
+        <span class="psum"></span></div>
+    </div></div>`;
+}
+const costsCollect = (ed) => $$('tr.xcl', ed).map((tr) =>
+  Object.fromEntries($$('input[data-c]', tr).map((i) => [i.dataset.c, i.value.trim()])));
+function wireCosts(ed) {
+  const box = $('.xcost', ed), tbody = $('tbody', box);
+  const recalc = () => {
+    let total = 0;
+    $$('tr.xcl', tbody).forEach((tr) => {
+      const v = (k) => $(`[data-c="${k}"]`, tr).value;
+      const sum = v('unit_cost') === '' ? null : Number(v('unit_cost')) * (v('qty') === '' ? 1 : Number(v('qty')));
+      $('.xcl-sum', tr).textContent = sum == null ? '—' : money(Math.round(sum * 100) / 100);
+      total += sum || 0;
+    });
+    $('.psum', box).innerHTML = total ? `المجموع <b>${money(Math.round(total * 100) / 100)}</b>` : '';
+  };
+  const addLine = () => {
+    tbody.insertAdjacentHTML('beforeend', costRowHtml());
+    $('tr.xcl:last-child [data-c="label"]', tbody).focus();
+  };
+  $('.xcopen', box).onclick = () => { box.classList.add('on'); $('[data-c="label"]', tbody).focus(); };
+  $('.xcadd', box).onclick = addLine;
+  box.addEventListener('input', recalc);
+  box.addEventListener('click', (e) => {
+    if (!e.target.closest('.xcl-del')) return;
+    e.target.closest('tr.xcl').remove();
+    if (!$('tr.xcl', tbody)) tbody.insertAdjacentHTML('beforeend', costRowHtml());
+    recalc();
+  });
+  recalc();
+}
+
 // Expandable rows: click a row → inline editor; the add button prepends an empty one.
 // `extra(obj)` (optional) renders an info block above the editor — e.g. the booking's
-// recorded payments inside an event P&L row.
-function wireEditors(tablebox, def, send, extra) {
+// recorded payments inside an event P&L row. `costs` = the editor also carries مصاريف خاصة.
+function wireEditors(tablebox, def, send, extra, costs) {
+  const values = (ed) => ({ ...collectGrid(ed), ...(costs ? { costs: costsCollect(ed) } : {}) });
   const closeEditors = () => $$('tr.fedit', tablebox).forEach((e) => e.remove());
   $$('tr.frow', tablebox).forEach((tr) => tr.onclick = () => {
     const wasOpen = tr.nextElementSibling && tr.nextElementSibling.classList.contains('fedit');
@@ -1025,10 +1091,11 @@ function wireEditors(tablebox, def, send, extra) {
     const obj = JSON.parse(tr.dataset.obj);
     const ed = document.createElement('tr');
     ed.className = 'fedit';
-    ed.innerHTML = `<td colspan="${tr.children.length}">${extra ? extra(obj) : ''}${egrid(def, obj)}</td>`;
+    ed.innerHTML = `<td colspan="${tr.children.length}">${extra ? extra(obj) : ''}${egrid(def, obj, costs ? costsHtml(obj) : '')}</td>`;
     tr.after(ed);
     printCostHint(ed);
-    $('.esave', ed).onclick = () => send('PATCH', { id: obj.id, ...collectGrid(ed) });
+    if (costs) wireCosts(ed);
+    $('.esave', ed).onclick = () => send('PATCH', { id: obj.id, ...values(ed) });
     $('.edel', ed).onclick = () => confirm('حذف هذا السطر نهائياً؟') && send('DELETE', { id: obj.id });
     $('.ecancel', ed).onclick = closeEditors;
   });
@@ -1039,9 +1106,10 @@ function wireEditors(tablebox, def, send, extra) {
     const colspan = tablebox.querySelectorAll('thead th').length;
     const ed = document.createElement('tr');
     ed.className = 'fedit';
-    ed.innerHTML = `<td colspan="${colspan}">${egrid(def, null)}</td>`;
+    ed.innerHTML = `<td colspan="${colspan}">${egrid(def, null, costs ? costsHtml(null) : '')}</td>`;
     tbody.prepend(ed);
-    $('.esave', ed).onclick = () => send('POST', collectGrid(ed));
+    if (costs) wireCosts(ed);
+    $('.esave', ed).onclick = () => send('POST', values(ed));
     $('.ecancel', ed).onclick = closeEditors;
   };
 }
@@ -1412,7 +1480,7 @@ function renderFinance() {
         <td class="num">${money(e.price)}</td>
         <td class="num">${Number(e.extra_amount) ? money(e.extra_amount) : '—'}${Number(e.extra_hours) ? ` <span class="muted" style="font-size:.7rem">${e.extra_hours} س</span>` : ''}</td>
         <td class="num">${money(e.paid)}</td>
-        <td class="num">${money(e.total_expenses)}</td>
+        <td class="num">${money(e.total_expenses)}${e.costs && e.costs.length ? `<div class="muted" style="font-size:.7rem">منها خاصة ${money(Math.round(sumCol(e.costs, 'amount') * 100) / 100)}</div>` : ''}</td>
         <td class="num ${(e.net_profit ?? 0) >= 0 ? 'pos' : 'neg'}">${money(e.net_profit)}</td>
         <td class="num muted">${e.hours_cost ?? '—'}</td>
         <td class="num muted">${e.photos_taken ?? '—'}</td>
@@ -1463,8 +1531,8 @@ function renderFinance() {
   const send = (table) => (method, body) =>
     api('/office/api/finance', { method, body: JSON.stringify({ table, ...body }) })
       .then((r) => { FIN = r; renderFinance(); toast('تم ✓'); })
-      .catch((e) => { if (e.message !== 'unauthorized') toast('لم يُحفظ — تحقق من القيم', true); });
-  wireEditors($('#finev', box), EVF, send('event'), evPayHtml);
+      .catch((e) => { if (e.message !== 'unauthorized') toast(e.message === 'cost-name' ? 'لم يُحفظ — اكتب اسم المصروف الخاص' : 'لم يُحفظ — تحقق من القيم', true); });
+  wireEditors($('#finev', box), EVF, send('event'), evPayHtml, true);
   wireEditors($('#fingen', box), GENF, send('general'));
   // Catch-up button: the server seeds the row from the booking itself (same helper the
   // automatic path uses), then the whole tab re-renders with it in place.

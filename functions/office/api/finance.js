@@ -4,6 +4,10 @@
   totals are recomputed server-side: total_expenses = Σ cost fields,
   net_profit = paid − total_expenses (owner's rule: net income counts the money
   actually received, not the demanded price).
+  An event row can also carry `costs` — مصاريف خاصة (2026-12-26): free lines { label,
+  unit_cost, qty } for events whose expenses don't fit the fixed boxes (table event_costs).
+  Each counts unit_cost × qty (empty qty = 1) in total_expenses. When `costs` is sent it
+  replaces the row's lines; when it isn't, they stay as they are.
   Auth: ../_middleware.js.
 */
 import { ensureBookingNo, ensureEventFinance, totalSql } from './bookings.js'
@@ -40,6 +44,27 @@ const val = (k, v, nums) => {
   return String(v).trim().slice(0, 300) || null
 }
 
+// Special expense lines from the form: fully empty lines are dropped; one with numbers needs a
+// name. `lines` is null when none were sent (leave the stored ones alone).
+function cleanCosts(raw) {
+  if (!Array.isArray(raw)) return { lines: null }
+  if (raw.length > 100) return { error: 'too-many-costs' }
+  const num = (v) => val('n', v, new Set(['n'])) ?? null
+  const lines = []
+  for (const r of raw) {
+    const label = String((r && r.label) || '').trim().slice(0, 200)
+    const unit_cost = num(r && r.unit_cost), qty = num(r && r.qty)
+    if (!label && unit_cost == null && qty == null) continue
+    if (!label) return { error: 'cost-name' }
+    lines.push({ label, unit_cost, qty })
+  }
+  return { lines }
+}
+const insertCosts = (env, financeId, lines) => lines.map((l, i) =>
+  env.DB.prepare('INSERT INTO event_costs (finance_id, label, unit_cost, qty, pos) VALUES (?1, ?2, ?3, ?4, ?5)')
+    .bind(financeId, l.label, l.unit_cost, l.qty, i))
+const COST_LINE = 'COALESCE(unit_cost, 0) * COALESCE(qty, 1)'
+
 // What a booking owes in total: price + extra time charged on the spot (2026-09-16).
 const TOTAL = totalSql()
 // collected per booking, in SQL: its total minus what it still owes; with no price
@@ -50,7 +75,7 @@ const COLLECTED = `COALESCE(${TOTAL} - COALESCE(remaining, 0), COALESCE(deposit,
 const HAS_EXTRA = `(COALESCE(extra_amount, 0) != 0 OR COALESCE(extra_hours, 0) != 0)`
 
 async function payload(env) {
-  const [ev, gen, kpi, adv, miss, byYear, mPay, mEvExp, mGenExp, mEvents, mExpected, evPay] = await env.DB.batch([
+  const [ev, gen, kpi, adv, miss, byYear, mPay, mEvExp, mGenExp, mEvents, mExpected, evPay, evCosts] = await env.DB.batch([
     // The client column follows the booking (linked by SARAB-NNN): the owner-written
     // first+last wins over whatever the row was seeded with — WhatsApp-profile names
     // stop showing the moment the owner names the client on the booking itself. The
@@ -140,6 +165,8 @@ async function payload(env) {
                     FROM payments p JOIN bookings b ON b.id = p.booking_id
                     WHERE b.booking_no IS NOT NULL
                     ORDER BY b.booking_no, (p.paid_on IS NULL), p.paid_on, p.id`),
+    env.DB.prepare(`SELECT finance_id, label, unit_cost, qty, ${COST_LINE} AS amount
+                    FROM event_costs ORDER BY finance_id, pos, id`),
   ])
   // Merge the month slices; net follows the owner's rule (2026-08-12): money actually
   // received that month minus the EVENT expenses only — general expenses stay out of
@@ -167,13 +194,15 @@ async function payload(env) {
     if (!payByBooking[booking_no]) payByBooking[booking_no] = []
     payByBooking[booking_no].push(rest)
   }
+  const costsByRow = {}
+  for (const { finance_id, ...line } of evCosts.results) (costsByRow[finance_id] ||= []).push(line)
   // الإلغاءات (2026-09-03): advances kept from cancelled bookings are income the other
   // aggregates never see (no P&L row, not a live booking) — the tab adds them to
   // «محصّل فعلياً»; refunds already net out of every ledger sum on their own.
   const cancellations = cancellationSummary(await cancellationRows(env))
   return {
     ok: true,
-    events: ev.results.map(({ client_display, ...r }) => ({ ...r, client: client_display ?? r.client })),
+    events: ev.results.map(({ client_display, ...r }) => ({ ...r, client: client_display ?? r.client, costs: costsByRow[r.id] || [] })),
     general: gen.results,
     kpi: kpi.results[0],
     advances: adv.results,
@@ -188,7 +217,9 @@ async function payload(env) {
 async function recomputeEvent(env, id) {
   const r = await env.DB.prepare('SELECT * FROM event_finances WHERE id = ?1').bind(id).first()
   if (!r) return
-  const total = Math.round(COSTS.reduce((s, k) => s + costOf(r, k), 0) * 100) / 100
+  const { special } = await env.DB.prepare(
+    `SELECT COALESCE(SUM(${COST_LINE}), 0) AS special FROM event_costs WHERE finance_id = ?1`).bind(id).first()
+  const total = Math.round((COSTS.reduce((s, k) => s + costOf(r, k), 0) + special) * 100) / 100
   await env.DB.prepare('UPDATE event_finances SET total_expenses = ?1, net_profit = ?2 WHERE id = ?3')
     .bind(total, (Number(r.paid) || 0) - total, id).run()
 }
@@ -218,10 +249,13 @@ export async function onRequestPost({ request, env }) {
   const row = {}
   for (const k of fields) { const v = val(k, b[k], nums); if (v !== undefined) row[k] = v }
   if (!Object.values(row).some((v) => v !== null)) return bad('empty-row')
+  const { lines, error } = b.table === 'event' ? cleanCosts(b.costs) : {}
+  if (error) return bad(error)
   const cols = Object.keys(row)
   const { meta } = await env.DB.prepare(
     `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map((_, i) => `?${i + 1}`).join(',')})`
   ).bind(...cols.map((c) => row[c])).run()
+  if (lines && lines.length) await env.DB.batch(insertCosts(env, meta.last_row_id, lines))
   if (b.table === 'event') await recomputeEvent(env, meta.last_row_id)
   return Response.json(await payload(env))
 }
@@ -243,11 +277,20 @@ export async function onRequestPatch({ request, env }) {
     sets.push(`${k} = ?${vals.length + 1}`)
     vals.push(v === undefined ? null : v)
   }
-  if (!sets.length) return bad('no-fields')
-  vals.push(id)
-  const { meta } = await env.DB.prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ?${vals.length}`)
-    .bind(...vals).run()
-  if (!meta.changes) return bad('not-found', 404)
+  const { lines, error } = b.table === 'event' ? cleanCosts(b.costs) : {}
+  if (error) return bad(error)
+  if (!sets.length && !lines) return bad('no-fields')
+  if (!(await env.DB.prepare(`SELECT id FROM ${table} WHERE id = ?1`).bind(id).first())) return bad('not-found', 404)
+  // One transaction: the row's fields and its special expense lines change together.
+  const stmts = []
+  if (sets.length) {
+    stmts.push(env.DB.prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ?${vals.length + 1}`).bind(...vals, id))
+  }
+  if (lines) {
+    stmts.push(env.DB.prepare('DELETE FROM event_costs WHERE finance_id = ?1').bind(id))
+    stmts.push(...insertCosts(env, id, lines))
+  }
+  await env.DB.batch(stmts)
   if (b.table === 'event') await recomputeEvent(env, id)
   return Response.json(await payload(env))
 }
@@ -258,6 +301,9 @@ export async function onRequestDelete({ request, env }) {
   const id = Number(b.id)
   const table = b.table === 'event' ? 'event_finances' : b.table === 'general' ? 'general_expenses' : null
   if (!table || !id) return bad('invalid')
-  await env.DB.prepare(`DELETE FROM ${table} WHERE id = ?1`).bind(id).run()
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM ${table} WHERE id = ?1`).bind(id),
+    ...(b.table === 'event' ? [env.DB.prepare('DELETE FROM event_costs WHERE finance_id = ?1').bind(id)] : []),
+  ])
   return Response.json(await payload(env))
 }

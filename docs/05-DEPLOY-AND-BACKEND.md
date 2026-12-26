@@ -1603,3 +1603,22 @@ location").**
   starts UNTICKED with «⚠ استرداد»; a name taken from the booking (no payer on the payment)
   says so under the name box.
 - Tests `_vreceipts.mjs` 30 (+ uiHasDocFilter, uiRefundUnticked).
+
+### 2026-12-26 — مصاريف خاصة (special expenses on an event's Finance row) — LIVE (deploy `e4b30342`, rollback `772de595`)
+
+- Owner, about SARAB-163: a different kind of event with expenses the fixed boxes don't have —
+  "like we had for the Christmas market … does not take space, only on special events".
+- Finance → «أرباح ومصاريف المناسبات» → open an event: small closed button «+ مصاريف خاصة بهذه
+  المناسبة». Opened: a line per expense (name, cost of one, count — empty = 1), live sum. An
+  event that has lines opens with them showing, and its row says «منها خاصة …» under المصاريف.
+- New table `event_costs` (finance_id, label, unit_cost, qty, pos). `total_expenses` = fixed
+  costs + Σ unit_cost × COALESCE(qty, 1); net = paid − total, as always, so the month/year and
+  tab totals follow. `costs` in the finance POST/PATCH replaces the row's lines; when it is not
+  sent they stay. A line with numbers and no name is refused (`cost-name`), nothing is saved.
+- Migration additive (one table + index): `ops/migrate-2026-12-26-event-costs.sh`, backup
+  `ops/db-backups/2026-12-26-pre-event-costs/`; all rows identical, P&L sums equal (expenses
+  32,794 · net 58,806 over 53 events). The owner fills SARAB-163's own lines himself.
+- After a rollback to `772de595` the lines stay in the table, but editing an event there
+  recomputes its total without them; saving it again on the new version restores it.
+- Tests: `_vcosts.mjs` (port 8788, 22 checks). `_vfinance.mjs`'s «lead starts with no رقم حجز»
+  is still the one known stale check.
